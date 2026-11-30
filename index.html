@@ -212,18 +212,14 @@
   .promo-niveles{ display:flex; gap:10px; }
   .promo-nivel{
     flex:1; min-width:0; text-align:center;
-    background: rgba(255,255,255,0.06);
-    border: 1px solid transparent;
+    background: rgba(111,174,224,0.14);
+    border: 1px solid var(--accent);
     border-radius: 8px;
     padding: 10px 8px;
   }
-  .promo-nivel.destacado{
-    background: rgba(111,174,224,0.14);
-    border-color: var(--accent);
-  }
   .promo-nivel-figura{
     font-family:'Archivo Black', sans-serif; font-size: 22px; line-height:1.1; font-weight:900;
-    color: var(--text);
+    color: var(--text); text-transform: uppercase;
   }
   .promo-nivel-precio{
     font-family:'Archivo Black', sans-serif; font-size: 14.5px; font-weight:800;
@@ -233,7 +229,7 @@
     font-size: 11px; color: var(--text-dim); text-align:center; margin-top: 11px;
   }
   .promo-nota{
-    font-size: 10.5px; color: var(--text-dim); opacity:0.8; line-height:1.4; text-align:center; margin-top: 4px;
+    font-size: 12.5px; color: var(--text); line-height:1.4; text-align:center; margin-top: 4px;
   }
 
   .seccion-label{
@@ -851,7 +847,7 @@
               <div class="promo-nivel-figura">6 pares</div>
               <div class="promo-nivel-precio">-$2.000 c/u</div>
             </div>
-            <div class="promo-nivel destacado">
+            <div class="promo-nivel">
               <div class="promo-nivel-figura">12 pares</div>
               <div class="promo-nivel-precio">-$4.000 c/u</div>
             </div>
