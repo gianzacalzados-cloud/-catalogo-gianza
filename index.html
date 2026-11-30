@@ -193,11 +193,15 @@
 
   /* ---- ticket de descuentos ---- */
   .banner-promo{
-    background: var(--card);
-    border: 1px solid var(--card-border);
+    background: #2B313A;
+    border: 1px solid #2B313A;
     border-radius: 10px;
     margin-bottom: 28px;
     position: relative;
+    --text: #FFFFFF;
+    --text-dim: #AEB7C0;
+    --card-border: #3D4450;
+    --accent: #6FAEE0;
   }
   .promo-top{ padding: 13px 12px; }
   .promo-top .promo-tag{
@@ -2360,10 +2364,16 @@ async function init(){
 
   // las dos consultas de arranque no dependen una de la otra: se piden en
   // paralelo para no sumar sus tiempos de espera uno atrás del otro.
-  const [resProductos, resAjustes] = await Promise.all([
-    sb.from('productos').select('*').eq('visible', true).order('id', { ascending: false }),
-    sb.from('ajustes_liquidacion').select('*').eq('id', true).maybeSingle().catch(() => ({ data: null }))
-  ]);
+  let resProductos, resAjustes;
+  try{
+    [resProductos, resAjustes] = await Promise.all([
+      sb.from('productos').select('*').eq('visible', true).order('id', { ascending: false }),
+      sb.from('ajustes_liquidacion').select('*').eq('id', true).maybeSingle()
+    ]);
+  }catch(e){
+    document.getElementById('total-info').textContent = 'Error cargando el catálogo';
+    return;
+  }
 
   if(resProductos.error){
     document.getElementById('total-info').textContent = 'Error cargando el catálogo';
@@ -2377,7 +2387,7 @@ async function init(){
   // el catálogo público no muestra productos sin ningún talle con stock
   productos = productosTodos.filter(p => p.stockTotal > 0);
 
-  if(resAjustes && resAjustes.data){
+  if(resAjustes && !resAjustes.error && resAjustes.data){
     ajustesLiquidacion = { activa: !!resAjustes.data.activa, texto_cartel: resAjustes.data.texto_cartel || '' };
     if(ajustesLiquidacion.texto_cartel){
       document.getElementById('aviso-liquidacion-texto').textContent = ajustesLiquidacion.texto_cartel;
