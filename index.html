@@ -209,59 +209,31 @@
     font-size: 14.5px; letter-spacing:0.03em; text-transform: uppercase;
     color: var(--text); margin-bottom: 12px;
   }
-  .promo-grid{ display:grid; grid-template-columns: 0.6fr 1.2fr 1.2fr; gap:0; position:relative; align-items:stretch; }
-  .promo-item{
-    text-align:center; padding: 4px 6px; min-width:0;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    background: transparent;
-    border: none;
-    border-right: 1px solid var(--card-border);
+  .promo-niveles{ display:flex; gap:10px; }
+  .promo-nivel{
+    flex:1; min-width:0; text-align:center;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 10px 8px;
   }
-  .promo-item:last-child{ border-right:none; }
-  .promo-item .promo-eyebrow{
-    font-size: 10px; font-weight:700; letter-spacing:0.06em;
-    text-transform: uppercase; color: var(--text-dim);
+  .promo-nivel.destacado{
+    background: rgba(111,174,224,0.14);
+    border-color: var(--accent);
   }
-  .promo-item .promo-figure{
-    font-family:'Archivo Black', sans-serif; font-size: 21px; line-height:1.1; font-weight:900;
-    color: var(--text); margin-top: 3px;
+  .promo-nivel-figura{
+    font-family:'Archivo Black', sans-serif; font-size: 22px; line-height:1.1; font-weight:900;
+    color: var(--text);
   }
-  .promo-item .promo-caption{
-    font-family:'Archivo Black', sans-serif;
-    font-size: 9.5px; letter-spacing:0.02em; color: var(--text-dim); margin-top: 3px;
-    text-transform: uppercase;
+  .promo-nivel-precio{
+    font-family:'Archivo Black', sans-serif; font-size: 14.5px; font-weight:800;
+    color: var(--accent); margin-top: 5px; letter-spacing:0.01em;
   }
-  .promo-item .promo-price{
-    margin-top: 9px;
-    font-family:'Archivo Black', sans-serif; font-size: 13px;
-    letter-spacing:0.01em;
-    text-transform: uppercase;
-    white-space: nowrap;
+  .promo-minimo{
+    font-size: 11px; color: var(--text-dim); text-align:center; margin-top: 11px;
   }
-  .promo-item .promo-price .monto{ color: var(--accent); }
-  .promo-item .promo-price .unidad{ color: var(--text-dim); }
-
-  .promo-item.destacado,
-  .promo-item.destacado-max{
-    padding: 4px 6px;
-  }
-  .promo-item.destacado .promo-eyebrow,
-  .promo-item.destacado-max .promo-eyebrow{ font-size: 11.5px; font-weight:900; color: var(--text-dim); }
-  .promo-item.destacado .promo-figure,
-  .promo-item.destacado-max .promo-figure{
-    color: var(--text); font-size: 30px; font-weight:900; margin-top: 4px; letter-spacing:-0.01em;
-  }
-  .promo-item.destacado-max .promo-figure{ color: var(--accent); }
-  .promo-item.destacado .promo-caption,
-  .promo-item.destacado-max .promo-caption{ color: var(--text-dim); font-size: 11.5px; font-weight:800; }
-  .promo-item.destacado .promo-price,
-  .promo-item.destacado-max .promo-price{ font-size: 19px; font-weight:900; margin-top: 11px; letter-spacing:-0.01em; }
-  .promo-item.destacado .promo-price .unidad,
-  .promo-item.destacado-max .promo-price .unidad{ font-size: 12px; font-weight:800; }
-  .promo-item.destacado-max .promo-price .monto{ color: var(--accent); }
-
   .promo-nota{
-    font-size: 11.5px; color: var(--text-dim); line-height:1.4; margin-top: 14px;
+    font-size: 10.5px; color: var(--text-dim); opacity:0.8; line-height:1.4; text-align:center; margin-top: 4px;
   }
 
   .seccion-label{
@@ -829,19 +801,12 @@
 
     .banner-promo{ margin-bottom: 22px; }
     .promo-top .promo-tag{ font-size: 11px; margin-bottom: 9px; }
-    .promo-grid{ gap: 0; }
-    .promo-item{ padding: 4px 4px; }
-    .promo-item .promo-eyebrow{ font-size: 7px; }
-    .promo-item .promo-figure{ font-size: 14px; }
-    .promo-item .promo-caption{ font-size: 7px; }
-    .promo-item .promo-price{ font-size: 9px; margin-top: 5px; }
-    .promo-item.destacado,
-    .promo-item.destacado-max{ padding: 4px 4px; }
-    .promo-item.destacado .promo-figure,
-    .promo-item.destacado-max .promo-figure{ font-size: 17px; }
-    .promo-item.destacado .promo-price,
-    .promo-item.destacado-max .promo-price{ font-size: 11px; margin-top: 6px; }
-    .promo-nota{ font-size: 10px; margin-top: 10px; }
+    .promo-niveles{ gap: 8px; }
+    .promo-nivel{ padding: 8px 6px; }
+    .promo-nivel-figura{ font-size: 17px; }
+    .promo-nivel-precio{ font-size: 12px; margin-top: 4px; }
+    .promo-minimo{ font-size: 10px; margin-top: 9px; }
+    .promo-nota{ font-size: 9.5px; margin-top: 3px; }
 
     .info-ayuda{ margin-top: 34px; }
     .info-ayuda .seccion-label{ margin-top: 28px; }
@@ -881,26 +846,18 @@
       <div class="banner-promo">
         <div class="promo-top">
           <div class="promo-tag">Descuentos por cantidad</div>
-          <div class="promo-grid">
-            <div class="promo-item">
-              <div class="promo-eyebrow">Mínimo</div>
-              <div class="promo-figure">3</div>
-              <div class="promo-caption">Pares</div>
+          <div class="promo-niveles">
+            <div class="promo-nivel">
+              <div class="promo-nivel-figura">6 pares</div>
+              <div class="promo-nivel-precio">-$2.000 c/u</div>
             </div>
-            <div class="promo-item destacado">
-              <div class="promo-eyebrow">Llevando</div>
-              <div class="promo-figure">6</div>
-              <div class="promo-caption">Pares adulto</div>
-              <div class="promo-price"><span class="monto">-$2.000</span> <span class="unidad">por par</span></div>
-            </div>
-            <div class="promo-item destacado-max">
-              <div class="promo-eyebrow">Llevando</div>
-              <div class="promo-figure">12</div>
-              <div class="promo-caption">Pares adulto</div>
-              <div class="promo-price"><span class="monto">-$4.000</span> <span class="unidad">por par</span></div>
+            <div class="promo-nivel destacado">
+              <div class="promo-nivel-figura">12 pares</div>
+              <div class="promo-nivel-precio">-$4.000 c/u</div>
             </div>
           </div>
-          <!-- <div class="promo-nota">VÁLIDO SÓLO EN ZAPATILLAS DE ADULTO. El descuento se aplica automáticamente al final del pedido, según la CANTIDAD TOTAL DE PARES DE ADULTO que lleves.</div> -->
+          <div class="promo-minimo">Mínimo de compra: 3 pares</div>
+          <div class="promo-nota">Podés mezclar modelos y talles, no hace falta que sean iguales.</div>
         </div>
       </div>
     </div>
