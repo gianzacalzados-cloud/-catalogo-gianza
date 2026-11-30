@@ -226,11 +226,18 @@
     font-family:'Archivo Black', sans-serif; font-size: 19px; font-weight:900;
     color: var(--accent); margin-top: 6px; letter-spacing:0.01em;
   }
+  .promo-minimo-wrap{ display:flex; justify-content:center; margin-bottom: 12px; }
   .promo-minimo{
-    font-size: 11px; color: var(--text-dim); text-align:center; margin-top: 11px;
+    display:inline-block;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid var(--card-border);
+    border-radius: 999px;
+    padding: 6px 16px;
+    font-size: 13px; font-weight:800; letter-spacing:0.02em; text-transform:uppercase;
+    color: var(--text);
   }
   .promo-nota{
-    font-size: 12.5px; color: var(--text); line-height:1.4; text-align:center; margin-top: 4px;
+    font-size: 13.5px; color: var(--text); line-height:1.4; text-align:center; margin-top: 10px;
   }
 
   .seccion-label{
@@ -802,8 +809,9 @@
     .promo-nivel{ padding: 8px 6px; }
     .promo-nivel-figura{ font-size: 17px; }
     .promo-nivel-precio{ font-size: 16px; margin-top: 5px; }
-    .promo-minimo{ font-size: 10px; margin-top: 9px; }
-    .promo-nota{ font-size: 9.5px; margin-top: 3px; }
+    .promo-minimo-wrap{ margin-bottom: 9px; }
+    .promo-minimo{ font-size: 10.5px; padding: 5px 13px; }
+    .promo-nota{ font-size: 11px; margin-top: 8px; }
 
     .info-ayuda{ margin-top: 34px; }
     .info-ayuda .seccion-label{ margin-top: 28px; }
@@ -843,6 +851,9 @@
       <div class="banner-promo">
         <div class="promo-top">
           <div class="promo-tag">Descuentos por cantidad en zapatillas de adultos</div>
+          <div class="promo-minimo-wrap">
+            <div class="promo-minimo">Mínimo de compra: 3 pares</div>
+          </div>
           <div class="promo-niveles">
             <div class="promo-nivel">
               <div class="promo-nivel-figura">6 pares</div>
@@ -853,7 +864,6 @@
               <div class="promo-nivel-precio">-$4.000 c/u</div>
             </div>
           </div>
-          <div class="promo-minimo">Mínimo de compra: 3 pares</div>
           <div class="promo-nota">Podés mezclar modelos y talles, no hace falta que sean iguales.</div>
         </div>
       </div>
