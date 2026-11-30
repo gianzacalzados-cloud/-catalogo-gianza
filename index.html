@@ -208,6 +208,7 @@
     font-family:'Archivo Black', sans-serif;
     font-size: 14.5px; letter-spacing:0.03em; text-transform: uppercase;
     color: var(--text); margin-bottom: 12px;
+    white-space: nowrap;
   }
   .promo-niveles{ display:flex; gap:10px; }
   .promo-nivel{
@@ -796,7 +797,7 @@
     .info-strip span{ font-size: 8.5px; padding: 7px 4px; }
 
     .banner-promo{ margin-bottom: 22px; }
-    .promo-top .promo-tag{ font-size: 11px; margin-bottom: 9px; }
+    .promo-top .promo-tag{ font-size: clamp(8px, 2.6vw, 11px); letter-spacing:0.005em; margin-bottom: 9px; }
     .promo-niveles{ gap: 8px; }
     .promo-nivel{ padding: 8px 6px; }
     .promo-nivel-figura{ font-size: 17px; }
