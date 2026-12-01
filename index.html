@@ -1066,6 +1066,38 @@ const SUPABASE_URL = "https://koevucbehoqfktkjjwme.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_kn4THufXr7EI9S2uA1SJyg_RUby7TQw";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// --- Estadísticas de visitas (anónimo, solo para el panel admin) ---
+// Cada navegador tiene un ID al azar guardado en localStorage, solo para
+// poder contar "visitantes distintos" -- no identifica a la persona.
+function obtenerVisitorId(){
+  try{
+    let id = localStorage.getItem('gianza_visitor_id');
+    if(!id){
+      id = (crypto.randomUUID ? crypto.randomUUID() : 'v-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+      localStorage.setItem('gianza_visitor_id', id);
+    }
+    return id;
+  }catch(e){
+    // si el navegador bloquea localStorage, igual mandamos un id de esta sesión
+    return 'anon-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+  }
+}
+const VISITOR_ID = obtenerVisitorId();
+
+async function registrarVisita(evento, producto){
+  try{
+    await sb.from('visitas').insert({
+      visitor_id: VISITOR_ID,
+      evento: evento,
+      producto_id: producto ? producto.id : null,
+      producto_nombre: producto ? producto.nombre : null,
+    });
+  }catch(e){
+    // las estadísticas nunca deben romper la experiencia de compra
+  }
+}
+registrarVisita('pageview');
+
 // Tarjetas de la pantalla de inicio: marcas propias + categorías especiales.
 // tipo "marca" filtra por el campo marca; tipo "categoria" filtra por el campo categoria.
 const TILES = [
@@ -1713,6 +1745,7 @@ function abrirDetalle(pid){
   document.getElementById('modal-detalle').classList.add('open');
   document.getElementById('overlay-detalle').classList.add('open');
   bloquearScrollFondo();
+  registrarVisita('ver_producto', p);
 }
 
 function cerrarDetalle(){

@@ -557,6 +557,7 @@
       <button class="tab-admin" id="tab-boxhero" type="button">BoxHero</button>
       <button class="tab-admin" id="tab-movimientos" type="button">Movimientos</button>
       <button class="tab-admin" id="tab-liquidacion" type="button">Liquidación</button>
+      <button class="tab-admin" id="tab-estadisticas" type="button">Estadísticas</button>
     </div>
 
     <div id="vista-catalogo">
@@ -746,6 +747,37 @@
       <input type="text" id="liq-buscador" placeholder="Buscar producto por nombre o marca para agregarlo o editarlo…" style="margin:18px 0 10px;" />
 
       <div id="liq-lista" class="loading">Cargando productos…</div>
+    </div>
+
+    <div id="vista-estadisticas" style="display:none;">
+      <div class="reordenar-aviso">
+        Visitas anónimas al catálogo público. No identifican a la persona, solo cuentan entradas a la web y qué productos se miraron.
+      </div>
+
+      <div class="boxhero-resumen" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="boxhero-stat">
+          <div class="num" id="stat-visitas-hoy">—</div>
+          <div class="label">Visitas hoy</div>
+        </div>
+        <div class="boxhero-stat ok">
+          <div class="num" id="stat-visitantes-hoy">—</div>
+          <div class="label">Visitantes únicos hoy</div>
+        </div>
+        <div class="boxhero-stat">
+          <div class="num" id="stat-visitas-7d">—</div>
+          <div class="label">Visitas últimos 7 días</div>
+        </div>
+        <div class="boxhero-stat ok">
+          <div class="num" id="stat-visitantes-7d">—</div>
+          <div class="label">Visitantes únicos últimos 7 días</div>
+        </div>
+      </div>
+
+      <div class="boxhero-seccion-titulo">Visitas por día (últimos 14 días)</div>
+      <div id="estadisticas-por-dia" class="loading">Cargando…</div>
+
+      <div class="boxhero-seccion-titulo" style="margin-top:26px;">Productos más vistos (últimos 30 días)</div>
+      <div id="estadisticas-top-productos" class="loading">Cargando…</div>
     </div>
 
     <div id="vista-ventas" style="display:none;">
@@ -1539,7 +1571,7 @@ document.getElementById('btn-borrar-modal').addEventListener('click', async () =
 
 // ---------- tabs ----------
 function activarTab(idActivo){
-  ['tab-catalogo', 'tab-ventas', 'tab-reordenar', 'tab-boxhero', 'tab-movimientos', 'tab-liquidacion'].forEach(id => {
+  ['tab-catalogo', 'tab-ventas', 'tab-reordenar', 'tab-boxhero', 'tab-movimientos', 'tab-liquidacion', 'tab-estadisticas'].forEach(id => {
     document.getElementById(id).classList.toggle('activo', id === idActivo);
   });
   document.getElementById('vista-catalogo').style.display = idActivo === 'tab-catalogo' ? 'block' : 'none';
@@ -1548,6 +1580,7 @@ function activarTab(idActivo){
   document.getElementById('vista-boxhero').style.display = idActivo === 'tab-boxhero' ? 'block' : 'none';
   document.getElementById('vista-movimientos').style.display = idActivo === 'tab-movimientos' ? 'block' : 'none';
   document.getElementById('vista-liquidacion').style.display = idActivo === 'tab-liquidacion' ? 'block' : 'none';
+  document.getElementById('vista-estadisticas').style.display = idActivo === 'tab-estadisticas' ? 'block' : 'none';
 }
 document.getElementById('tab-catalogo').addEventListener('click', () => activarTab('tab-catalogo'));
 document.getElementById('tab-ventas').addEventListener('click', () => {
@@ -1572,6 +1605,116 @@ document.getElementById('tab-liquidacion').addEventListener('click', () => {
   cargarAjustesLiquidacion();
   renderListaLiquidacion();
 });
+document.getElementById('tab-estadisticas').addEventListener('click', () => {
+  activarTab('tab-estadisticas');
+  cargarEstadisticas();
+});
+
+// ---------- pestaña Estadísticas ----------
+function diaLocal(fechaIso){
+  // agrupa por día en horario de Argentina, no UTC, para que "hoy" sea el día real del usuario
+  return new Date(fechaIso).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+}
+
+async function cargarEstadisticas(){
+  const contDia = document.getElementById('estadisticas-por-dia');
+  const contTop = document.getElementById('estadisticas-top-productos');
+  contDia.className = 'loading';
+  contDia.textContent = 'Cargando…';
+  contTop.className = 'loading';
+  contTop.textContent = 'Cargando…';
+
+  // limpieza automática: borra visitas de más de 90 días cada vez que se abre
+  // esta pestaña, para que la tabla nunca crezca sin límite (no hace falta
+  // que nadie se acuerde de hacerlo a mano)
+  try{
+    const limite90 = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    await sb.from('visitas').delete().lt('created_at', limite90);
+  }catch(e){
+    // si falla la limpieza no pasa nada grave, se vuelve a intentar la próxima vez
+  }
+
+  const desde30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+  let data, error;
+  try{
+    ({ data, error } = await sb
+      .from('visitas')
+      .select('evento, visitor_id, producto_nombre, created_at')
+      .gte('created_at', desde30)
+      .order('created_at', { ascending: false })
+      .limit(20000));
+  }catch(e){
+    error = e;
+  }
+
+  if(error){
+    contDia.className = 'empty';
+    contDia.textContent = 'No se pudieron cargar las estadísticas: ' + (error.message || error);
+    contTop.className = 'empty';
+    contTop.textContent = '';
+    return;
+  }
+
+  const filas = data || [];
+  const hoy = diaLocal(new Date().toISOString());
+
+  // --- tarjetas resumen ---
+  const pageviews = filas.filter(f => f.evento === 'pageview');
+  const visitasHoy = pageviews.filter(f => diaLocal(f.created_at) === hoy);
+  const visitantesHoy = new Set(visitasHoy.map(f => f.visitor_id)).size;
+
+  const hace7dias = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const pageviews7d = pageviews.filter(f => new Date(f.created_at) >= hace7dias);
+  const visitantesUnicos7d = new Set(pageviews7d.map(f => f.visitor_id)).size;
+
+  document.getElementById('stat-visitas-hoy').textContent = visitasHoy.length;
+  document.getElementById('stat-visitantes-hoy').textContent = visitantesHoy;
+  document.getElementById('stat-visitas-7d').textContent = pageviews7d.length;
+  document.getElementById('stat-visitantes-7d').textContent = visitantesUnicos7d;
+
+  // --- visitas por día, últimos 14 días ---
+  const porDia = {};
+  pageviews.forEach(f => {
+    const dia = diaLocal(f.created_at);
+    if(!porDia[dia]) porDia[dia] = { visitas: 0, visitantes: new Set() };
+    porDia[dia].visitas++;
+    porDia[dia].visitantes.add(f.visitor_id);
+  });
+  const dias = Object.keys(porDia).sort((a, b) => b.localeCompare(a)).slice(0, 14);
+  if(dias.length === 0){
+    contDia.className = 'empty';
+    contDia.textContent = 'Todavía no hay visitas registradas.';
+  }else{
+    contDia.className = '';
+    contDia.innerHTML = dias.map(dia => `
+      <div class="boxhero-fila">
+        <div style="flex:1;">${escapeHtml(dia)}</div>
+        <div style="color:var(--text-dim); font-size:12.5px;">${porDia[dia].visitas} visita${porDia[dia].visitas===1?'':'s'}</div>
+        <div style="color:var(--accent); font-weight:700; font-size:12.5px;">${porDia[dia].visitantes.size} visitante${porDia[dia].visitantes.size===1?'':'s'}</div>
+      </div>
+    `).join('');
+  }
+
+  // --- productos más vistos ---
+  const vistosPorProducto = {};
+  filas.filter(f => f.evento === 'ver_producto' && f.producto_nombre).forEach(f => {
+    vistosPorProducto[f.producto_nombre] = (vistosPorProducto[f.producto_nombre] || 0) + 1;
+  });
+  const topProductos = Object.entries(vistosPorProducto).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  if(topProductos.length === 0){
+    contTop.className = 'empty';
+    contTop.textContent = 'Todavía no se registraron vistas de productos.';
+  }else{
+    contTop.className = '';
+    contTop.innerHTML = topProductos.map(([nombre, vistas]) => `
+      <div class="boxhero-fila">
+        <div style="flex:1;">${escapeHtml(nombre)}</div>
+        <div style="color:var(--accent); font-weight:700; font-size:12.5px;">${vistas} vista${vistas===1?'':'s'}</div>
+      </div>
+    `).join('');
+  }
+}
 
 // ---------- pestaña Liquidación ----------
 let liqBuscadorTexto = '';
