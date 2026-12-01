@@ -727,17 +727,9 @@
   .form-input:focus, .form-select:focus{ border-color: var(--accent); }
   .form-select{ cursor:pointer; }
   .form-select option{ background: var(--bg-soft); color: var(--text); }
-  .aviso-envio{
-    display:flex; align-items:flex-start; gap: 9px;
-    font-size: 12px; line-height:1.5; color: var(--text);
-    background: rgba(78,147,204,0.1); border: 1px solid var(--accent);
-    border-radius: 9px; padding: 10px 12px; margin: 2px 0 14px;
-  }
-  .aviso-envio b{ color: var(--text); }
-  .aviso-envio-check{
-    flex-shrink:0; width:17px; height:17px; border-radius:4px; margin-top:1px;
-    background: var(--accent); color: var(--on-accent);
-    font-size:12px; font-weight:900; line-height:17px; text-align:center;
+  .nota-envio-pago{
+    font-size: 11px; color: var(--text-dim); text-align:center;
+    margin-bottom: 8px; line-height:1.4;
   }
 
   .aviso-liquidacion{
@@ -1020,6 +1012,7 @@
       </form>
     </div>
     <div class="drawer-footer">
+      <div class="nota-envio-pago">El envío y la forma de pago se coordinan por WhatsApp.</div>
       <button class="btn-pedido" id="btn-enviar-pedido" disabled>Enviar pedido por WhatsApp</button>
       <button class="btn-vaciar" id="btn-volver-carrito">← Volver al carrito</button>
     </div>
@@ -2075,14 +2068,6 @@ selectEntrega.addEventListener('change', (e) => {
       <div class="form-group">
         <label class="form-label">Código postal<span class="req-star">*</span></label>
         <input type="text" class="form-input digits-only-input" id="input-cp" placeholder="CP (números)" autocomplete="off">
-      </div>
-      <div class="aviso-envio">
-        <span class="aviso-envio-check">&#10003;</span>
-        <div><b>El costo del envío no está incluido en el total.</b> Te lo confirmamos por WhatsApp junto con la respuesta a tu pedido.</div>
-      </div>
-      <div class="aviso-envio">
-        <span class="aviso-envio-check">&#10003;</span>
-        <div><b>Forma de pago: a acordar con el vendedor.</b> Lo coordinamos por WhatsApp junto con tu pedido.</div>
       </div>
     `;
   }else if(val === 'Vía Cargo'){
