@@ -583,6 +583,7 @@
               <option value="Infantil">Infantil</option>
               <option value="Ojotas">Ojotas</option>
               <option value="Nike Mind">Nike Mind</option>
+              <option value="__sin_categoria__">Sin categoría</option>
             </select>
           </div>
           <div class="filtro-campo">
@@ -979,7 +980,8 @@ function productosFiltrados(){
     const matchId = q && String(p.id) === q;
     if(q && !matchId && !p.nombre.toLowerCase().includes(q) && !(p.marca||'').toLowerCase().includes(q)) return false;
     if(marca && p.marca !== marca) return false;
-    if(categoria && p.categoria !== categoria) return false;
+    if(categoria === '__sin_categoria__' && p.categoria) return false;
+    if(categoria && categoria !== '__sin_categoria__' && p.categoria !== categoria) return false;
     if(talle && !p.talles.some(t => t.talle === talle)) return false;
     if(modelo === '__sin__' && p.modelo) return false;
     if(modelo && modelo !== '__sin__' && p.modelo !== modelo) return false;
