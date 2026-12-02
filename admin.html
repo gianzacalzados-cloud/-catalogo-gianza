@@ -2306,6 +2306,27 @@ async function descargarPedidoPDF(pedido){
   doc.text(envioLineas, marginX + 32, y);
   y += 6 * envioLineas.length + 4;
 
+  // --- recalcular el descuento por cantidad real aplicado a este pedido ---
+  // El pedido guarda el precio de lista de cada producto (sin descuento) y el
+  // total final (con descuento). Para que cada fila del PDF cierre con el
+  // total, hay que reconstruir cuánto se descontó por par y restárselo al
+  // precio de lista de los productos que correspondan (no aplica a
+  // Ojotas/Infantil/Nike Mind ni a productos de liquidación).
+  const CATEGORIAS_SIN_DESCUENTO_PDF = ['Ojotas', 'Infantil', 'Nike Mind'];
+  const itemsPDF = pedido.detalle || [];
+  let sumaListaPDF = 0;
+  let paresDescontablesPDF = 0;
+  itemsPDF.forEach(it => {
+    const cant = Number(it.cantidad) || 0;
+    if(it.precio) sumaListaPDF += Number(it.precio) * cant;
+    const esDescontable = !it.liquidacion && !CATEGORIAS_SIN_DESCUENTO_PDF.includes(it.categoria || '');
+    if(esDescontable) paresDescontablesPDF += cant;
+  });
+  const ahorroTotalPDF = sumaListaPDF - Number(pedido.total || 0);
+  const descuentoPorParPDF = (paresDescontablesPDF > 0 && ahorroTotalPDF > 0)
+    ? Math.round(ahorroTotalPDF / paresDescontablesPDF)
+    : 0;
+
   // --- tabla de productos ---
   const colFoto = marginX, colFotoW = 20;
   const colProd = colFoto + colFotoW + 3, colProdW = 80;
@@ -2370,8 +2391,10 @@ async function descargarPedidoPDF(pedido){
     doc.setFontSize(9.5);
     doc.text(String(item.cantidad || 0), colCant, y + 6);
 
-    const precioTxt = item.precio ? `$${Number(item.precio).toLocaleString('es-AR')}` : 'A consultar';
-    const importeTxt = item.precio ? `$${Number(item.precio * item.cantidad).toLocaleString('es-AR')}` : 'A consultar';
+    const esDescontableFila = item.precio && !item.liquidacion && !CATEGORIAS_SIN_DESCUENTO_PDF.includes(item.categoria || '');
+    const precioFinalFila = esDescontableFila ? Math.max(0, Number(item.precio) - descuentoPorParPDF) : Number(item.precio || 0);
+    const precioTxt = item.precio ? `$${precioFinalFila.toLocaleString('es-AR')}` : 'A consultar';
+    const importeTxt = item.precio ? `$${Number(precioFinalFila * item.cantidad).toLocaleString('es-AR')}` : 'A consultar';
     doc.text(precioTxt, colPrecio, y + 6);
     doc.setFont('helvetica', 'bold');
     doc.text(importeTxt, colImporte, y + 6);
@@ -2388,6 +2411,14 @@ async function descargarPedidoPDF(pedido){
   doc.setDrawColor(0);
   doc.line(marginX, y, pageWidth - marginX, y);
   y += 7;
+  if(descuentoPorParPDF > 0){
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(90);
+    doc.text(`Incluye descuento por cantidad: -$${descuentoPorParPDF.toLocaleString('es-AR')} por par (ya aplicado en los precios de arriba)`, marginX, y);
+    doc.setTextColor(0);
+    y += 7;
+  }
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.text(`TOTAL: $${Number(pedido.total || 0).toLocaleString('es-AR')}`, pageWidth - marginX, y, { align: 'right' });
