@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
   :root{
     --bg:#0e1015; --bg-soft:#171a21; --card:#1b1f28; --card-border:#272c38;
@@ -151,6 +152,12 @@
     padding:10px 16px; font-weight:600; font-size:13px; cursor:pointer; transition:border-color .15s ease;
   }
   .btn-reingresar-stock:hover{ border-color:var(--accent); color:var(--accent); }
+  .btn-descargar-pdf{
+    background:none; border:1px solid var(--card-border); color:var(--text-dim); border-radius:9px;
+    padding:10px 16px; font-weight:600; font-size:13px; cursor:pointer; transition:border-color .15s ease;
+  }
+  .btn-descargar-pdf:hover{ border-color:var(--accent); color:var(--accent); }
+  .btn-descargar-pdf:disabled{ opacity:0.5; cursor:not-allowed; }
 
   /* ---- toolbar: buscador + filtros ---- */
   .toolbar{ display:flex; flex-direction:column; gap:10px; margin-bottom:18px; }
@@ -1904,6 +1911,7 @@ function renderPedidos(){
     }else if(estadoSeg === 'confirmado'){
       acciones = `<button class="btn-reingresar-stock" data-accion="reingresar" data-id="${p.id}">↺ Volver a pendiente</button>`;
     }
+    acciones += `<button class="btn-descargar-pdf" data-accion="pdf" data-id="${p.id}">📄 Descargar PDF</button>`;
 
     return `
       <div class="pedido-card">
@@ -2168,6 +2176,21 @@ document.getElementById('lista-pedidos').addEventListener('click', async (e) => 
   const pedido = pedidos.find(p => p.id === id);
   if(!pedido) return;
 
+  if(btn.dataset.accion === 'pdf'){
+    const textoOriginal = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Generando…';
+    try{
+      await descargarPedidoPDF(pedido);
+    }catch(e){
+      mostrarStatus('error', 'No se pudo generar el PDF: ' + (e.message || e));
+    }finally{
+      btn.disabled = false;
+      btn.textContent = textoOriginal;
+    }
+    return;
+  }
+
   // Nota: este panel de pedidos ya NO toca el stock. El stock real lo maneja
   // BoxHero (ver pestaña "BoxHero") — acá solo se registra el estado del
   // pedido para tu propio seguimiento. Cuando cargues la venta en BoxHero y
@@ -2199,6 +2222,185 @@ document.getElementById('lista-pedidos').addEventListener('click', async (e) => 
     await cargarPedidos();
   }
 });
+
+// ---------- Generar PDF de un pedido (para armar el pedido en depósito) ----------
+
+// Intenta bajar la foto del producto y convertirla a PNG para meterla en el PDF.
+// Si la imagen falla (CORS, link roto, etc.) devuelve null y el PDF sigue
+// generándose igual, solo que sin foto en esa fila.
+function cargarImagenComoPNG(url){
+  return new Promise((resolve) => {
+    if(!url){ resolve(null); return; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try{
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 200;
+        canvas.height = img.naturalHeight || 200;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      }catch(e){
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+function textoFormaEnvio(pedido){
+  const d = pedido.datos_entrega || {};
+  if(pedido.entrega === 'Mensajería Express'){
+    return `Motomensajería — ${d.direccion || ''}, entre ${d.entreCalles || ''} — ${d.localidad || ''} (CP ${d.cp || ''})`;
+  }else if(pedido.entrega === 'Vía Cargo'){
+    return `Vía Cargo — ${d.localidad || ''}, suc. ${d.sucursal || ''}`;
+  }else if(pedido.entrega === 'Correo Argentino'){
+    return `Correo Argentino — ${d.localidad || ''}, suc. ${d.sucursal || ''}`;
+  }
+  return pedido.entrega || 'Sin especificar';
+}
+
+async function descargarPedidoPDF(pedido){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const pageWidth = 210, marginX = 15;
+  let y = 20;
+
+  // --- encabezado ---
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.text('PEDIDO MAYORISTA', marginX, y);
+  y += 4;
+  doc.setDrawColor(200);
+  doc.line(marginX, y, pageWidth - marginX, y);
+  y += 8;
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Nº de pedido:', marginX, y);
+  doc.setFont('helvetica', 'normal');
+  doc.text(String(pedido.id), marginX + 28, y);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('Fecha:', 115, y);
+  doc.setFont('helvetica', 'normal');
+  doc.text(formatoFechaPedido(pedido.created_at), 115 + 18, y);
+  y += 7;
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('Cliente:', marginX, y);
+  doc.setFont('helvetica', 'normal');
+  doc.text(String(pedido.nombre_cliente || ''), marginX + 28, y);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('WhatsApp:', 115, y);
+  doc.setFont('helvetica', 'normal');
+  doc.text(String(pedido.whatsapp_cliente || ''), 115 + 22, y);
+  y += 7;
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('Forma de envío:', marginX, y);
+  doc.setFont('helvetica', 'normal');
+  const envioLineas = doc.splitTextToSize(textoFormaEnvio(pedido), pageWidth - marginX * 2 - 32);
+  doc.text(envioLineas, marginX + 32, y);
+  y += 6 * envioLineas.length + 4;
+
+  // --- tabla de productos ---
+  const colFoto = marginX, colFotoW = 20;
+  const colProd = colFoto + colFotoW + 3, colProdW = 80;
+  const colCant = colProd + colProdW, colCantW = 16;
+  const colPrecio = colCant + colCantW, colPrecioW = 28;
+  const colImporte = colPrecio + colPrecioW, colImporteW = pageWidth - marginX - colImporte;
+
+  function dibujarCabeceraTabla(){
+    doc.setFillColor(235, 235, 235);
+    doc.rect(marginX, y, pageWidth - marginX * 2, 7, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.text('Foto', colFoto + 1, y + 5);
+    doc.text('Producto', colProd, y + 5);
+    doc.text('Cant.', colCant, y + 5);
+    doc.text('P. Unit.', colPrecio, y + 5);
+    doc.text('Importe', colImporte, y + 5);
+    y += 10;
+  }
+
+  dibujarCabeceraTabla();
+
+  const items = pedido.detalle || [];
+  const fotosCache = {};
+  for(const item of items){
+    const rowH = 16;
+    if(y + rowH > 280){
+      doc.addPage();
+      y = 20;
+      dibujarCabeceraTabla();
+    }
+
+    // foto (busca el producto actual por id para traer su foto; si ya no
+    // existe o la imagen no carga, se deja un recuadro vacío)
+    const prod = productos.find(p => p.id === item.producto_id);
+    const fotoUrl = prod ? prod.foto : null;
+    if(fotoUrl && !(fotoUrl in fotosCache)){
+      fotosCache[fotoUrl] = await cargarImagenComoPNG(fotoUrl);
+    }
+    const fotoData = fotoUrl ? fotosCache[fotoUrl] : null;
+
+    doc.setDrawColor(220);
+    doc.rect(colFoto, y, colFotoW - 4, colFotoW - 4);
+    if(fotoData){
+      try{ doc.addImage(fotoData, 'PNG', colFoto, y, colFotoW - 4, colFotoW - 4); }catch(e){}
+    }else{
+      doc.setFontSize(6.5);
+      doc.setTextColor(160);
+      doc.text('sin foto', colFoto + 1, y + (colFotoW - 4) / 2, { maxWidth: colFotoW - 6 });
+      doc.setTextColor(0);
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text(String(item.nombre || ''), colProd, y + 5, { maxWidth: colProdW - 2 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(120);
+    doc.text(`${item.marca || ''} · Talle ${item.talle || ''}`, colProd, y + 10);
+    doc.setTextColor(0);
+
+    doc.setFontSize(9.5);
+    doc.text(String(item.cantidad || 0), colCant, y + 6);
+
+    const precioTxt = item.precio ? `$${Number(item.precio).toLocaleString('es-AR')}` : 'A consultar';
+    const importeTxt = item.precio ? `$${Number(item.precio * item.cantidad).toLocaleString('es-AR')}` : 'A consultar';
+    doc.text(precioTxt, colPrecio, y + 6);
+    doc.setFont('helvetica', 'bold');
+    doc.text(importeTxt, colImporte, y + 6);
+    doc.setFont('helvetica', 'normal');
+
+    doc.setDrawColor(230);
+    doc.line(marginX, y + rowH - 3, pageWidth - marginX, y + rowH - 3);
+
+    y += rowH;
+  }
+
+  // --- total ---
+  y += 4;
+  doc.setDrawColor(0);
+  doc.line(marginX, y, pageWidth - marginX, y);
+  y += 7;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text(`TOTAL: $${Number(pedido.total || 0).toLocaleString('es-AR')}`, pageWidth - marginX, y, { align: 'right' });
+  y += 8;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(130);
+  doc.text('El envío se coordina y cobra aparte, según corresponda.', marginX, y);
+  doc.setTextColor(0);
+
+  const nombreArchivo = `Pedido-${(pedido.nombre_cliente || 'cliente').replace(/[^a-zA-Z0-9]+/g, '-')}-${pedido.id}.pdf`;
+  doc.save(nombreArchivo);
+}
 
 // ---------- BoxHero: vinculación de stock ----------
 let boxheroAutoMatches = [];
