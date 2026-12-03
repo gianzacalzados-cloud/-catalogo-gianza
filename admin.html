@@ -116,7 +116,29 @@
   .movimientos-paginado button:disabled{ opacity:0.4; cursor:default; }
   .movimientos-paginado-info{ font-size:12.5px; color:var(--text-dim); }
 
-  /* ---- pedidos (Ventas) ---- */
+  /* ---- pedidos (Ventas), agrupados por fecha ---- */
+  .fecha-grupo{ margin-bottom:16px; }
+  .fecha-grupo-header{
+    width:100%; display:flex; align-items:center; gap:12px; text-align:left;
+    background:var(--card); border:1px solid var(--card-border); border-radius:var(--radius);
+    padding:12px 16px; cursor:pointer; font-family:inherit;
+  }
+  .fecha-grupo-badge{
+    flex:none; width:34px; height:34px; border-radius:9px; background:var(--accent); color:var(--on-accent, #fff);
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px;
+  }
+  .fecha-grupo-info{ flex:1; min-width:0; }
+  .fecha-grupo-label{ font-size:10px; font-weight:800; letter-spacing:0.05em; color:var(--text-dim); text-transform:uppercase; }
+  .fecha-grupo-fecha{ font-size:14.5px; font-weight:800; margin-top:1px; }
+  .fecha-grupo-resumen{ font-size:12px; color:var(--text-dim); white-space:nowrap; }
+  .fecha-grupo-chevron{ flex:none; color:var(--text-dim); transition:transform .15s ease; }
+  .fecha-grupo.abierto .fecha-grupo-chevron{ transform:rotate(180deg); }
+  .fecha-grupo-contenido{ margin-top:10px; }
+  .fecha-grupo:not(.abierto) .fecha-grupo-contenido{ display:none; }
+  @media (max-width: 560px){
+    .fecha-grupo-resumen{ display:none; }
+  }
+
   .pedido-card{
     border:1px solid var(--card-border); border-radius:var(--radius); background:var(--card);
     padding:16px; margin-bottom:12px; box-shadow:var(--shadow);
@@ -1883,7 +1905,42 @@ function renderPedidos(){
     return;
   }
   cont.className = '';
-  cont.innerHTML = pedidos.map(p => {
+
+  // agrupar pedidos por día (horario Argentina), día más reciente primero
+  const grupos = new Map();
+  pedidos.forEach(p => {
+    const dia = diaLocal(p.created_at);
+    if(!grupos.has(dia)) grupos.set(dia, []);
+    grupos.get(dia).push(p);
+  });
+  const diasOrdenados = [...grupos.keys()].sort((a, b) => b.localeCompare(a));
+
+  cont.innerHTML = diasOrdenados.map((dia, idx) => {
+    const pedidosDelDia = grupos.get(dia);
+    const diaNum = dia.split('-')[2];
+    const fechaLegible = new Date(dia + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const fechaCapitalizada = fechaLegible.charAt(0).toUpperCase() + fechaLegible.slice(1);
+    const totalDia = pedidosDelDia.reduce((acc, p) => acc + Number(p.total || 0), 0);
+    const abierto = idx === 0; // el día más reciente arranca expandido, el resto colapsado
+
+    return `
+      <div class="fecha-grupo ${abierto ? 'abierto' : ''}">
+        <button class="fecha-grupo-header" type="button" data-toggle-fecha="${escapeHtml(dia)}">
+          <div class="fecha-grupo-badge">${escapeHtml(diaNum)}</div>
+          <div class="fecha-grupo-info">
+            <div class="fecha-grupo-label">FECHA</div>
+            <div class="fecha-grupo-fecha">${escapeHtml(fechaCapitalizada)}</div>
+          </div>
+          <div class="fecha-grupo-resumen">${pedidosDelDia.length} pedido${pedidosDelDia.length === 1 ? '' : 's'} · $${totalDia.toLocaleString('es-AR')}</div>
+          <div class="fecha-grupo-chevron">⌄</div>
+        </button>
+        <div class="fecha-grupo-contenido">${pedidosDelDia.map(renderUnPedido).join('')}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderUnPedido(p){
     const detalleTxt = (p.detalle || []).map(i =>
       `${escapeHtml(i.cantidad)}x <b>${escapeHtml(i.nombre)}</b> (Cód. ${escapeHtml(i.producto_id)}) — Talle ${escapeHtml(i.talle)}${i.precio ? '' : ' — a consultar'}`
     ).join('<br>');
@@ -1930,7 +1987,6 @@ function renderPedidos(){
         <div class="pedido-acciones">${acciones}</div>
       </div>
     `;
-  }).join('');
 }
 
 // ---------- talles sin vincular a BoxHero ----------
@@ -2172,6 +2228,12 @@ function escapeHtml(valor){
 }
 
 document.getElementById('lista-pedidos').addEventListener('click', async (e) => {
+  const toggleBtn = e.target.closest('button[data-toggle-fecha]');
+  if(toggleBtn){
+    toggleBtn.closest('.fecha-grupo').classList.toggle('abierto');
+    return;
+  }
+
   const btn = e.target.closest('button[data-accion]');
   if(!btn) return;
   const id = parseInt(btn.dataset.id, 10);
