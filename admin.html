@@ -219,6 +219,20 @@
   .btn-reordenar:hover{ background:var(--accent-soft); }
 
   #panel-reordenar{ margin-top:10px; }
+  .reordenar-breadcrumb{
+    display:flex; align-items:center; gap:10px; margin-bottom:14px;
+    font-size:14px; font-weight:700; color:#f5f3ee;
+  }
+  .btn-volver-reordenar{
+    background:var(--accent-soft); color:var(--accent); border:none; border-radius:8px;
+    padding:7px 12px; font-size:12.5px; font-weight:700; cursor:pointer;
+  }
+  .btn-volver-reordenar:hover{ background:var(--accent); color:#fff; }
+  .btn-entrar-reordenar{
+    margin-top:2px; background:none; border:1px solid var(--accent); color:var(--accent);
+    border-radius:7px; padding:5px 9px; font-size:11px; font-weight:700; cursor:pointer; align-self:flex-start;
+  }
+  .btn-entrar-reordenar:hover{ background:var(--accent); color:#fff; }
   .reordenar-aviso{
     font-size:12.5px; color:var(--text-dim); background:var(--accent-soft); border:1px solid var(--card-border);
     border-radius:10px; padding:11px 14px; margin-bottom:14px; line-height:1.5;
@@ -645,56 +659,19 @@
     </div>
 
     <div id="vista-reordenar" style="display:none;">
-      <div class="tabs-admin" style="margin-bottom:14px;">
-        <button class="tab-admin activo" id="modo-reordenar-productos" type="button">Productos</button>
-        <button class="tab-admin" id="modo-reordenar-modelos" type="button">Modelos</button>
-        <button class="tab-admin" id="modo-reordenar-marcas" type="button">Marcas</button>
+      <div class="reordenar-breadcrumb" id="reordenar-breadcrumb">
+        <button class="btn-volver-reordenar" id="btn-reordenar-volver" type="button" style="display:none;">← Volver</button>
+        <span id="reordenar-breadcrumb-texto">Marcas</span>
       </div>
 
-      <div id="reordenar-modo-productos">
-        <div class="filtros-row" style="margin-bottom:14px;">
-          <select id="reordenar-marca"><option value="">Elegí una marca…</option></select>
-          <select id="reordenar-modelo" disabled><option value="">Elegí un modelo…</option></select>
-        </div>
-
-        <div class="reordenar-aviso">
-          Elegí una marca y un modelo, y arrastrá las tarjetas para cambiar el orden en que se ven en el catálogo público.
-        </div>
-
-        <div id="lista-reordenar"></div>
-
-        <div class="reordenar-acciones" id="reordenar-acciones" style="display:none;">
-          <button class="btn-guardar-modal" id="btn-guardar-orden">Guardar orden</button>
-        </div>
+      <div class="reordenar-aviso" id="reordenar-aviso-texto">
+        Arrastrá las marcas para cambiar en qué orden aparecen en el catálogo. Hacé clic en "Ver modelos" para entrar y ordenar sus modelos.
       </div>
 
-      <div id="reordenar-modo-modelos" style="display:none;">
-        <div class="filtros-row" style="margin-bottom:14px;">
-          <select id="reordenar-modelos-marca"><option value="">Elegí una marca…</option></select>
-        </div>
+      <div id="lista-reordenar-cascada"></div>
 
-        <div class="reordenar-aviso">
-          Elegí una marca y arrastrá los <b>modelos</b> (no los productos sueltos) para cambiar qué modelo aparece primero, segundo, etc. dentro de esa marca.
-        </div>
-
-        <div id="lista-reordenar-modelos"></div>
-
-        <div class="reordenar-acciones" id="reordenar-modelos-acciones" style="display:none;">
-          <button class="btn-guardar-modal" id="btn-guardar-orden-modelos">Guardar orden</button>
-        </div>
-      </div>
-
-      <div id="reordenar-modo-marcas" style="display:none;">
-        <div class="reordenar-aviso">
-          Arrastrá las <b>marcas</b> para cambiar en qué orden aparecen en todo el catálogo público
-          (pastillas de "Filtrar por marca", y el orden general de los modelos cuando se busca por texto).
-        </div>
-
-        <div id="lista-reordenar-marcas"></div>
-
-        <div class="reordenar-acciones" id="reordenar-marcas-acciones" style="display:flex;">
-          <button class="btn-guardar-modal" id="btn-guardar-orden-marcas">Guardar orden</button>
-        </div>
+      <div class="reordenar-acciones" id="reordenar-cascada-acciones">
+        <button class="btn-guardar-modal" id="btn-guardar-orden-cascada">Guardar orden</button>
       </div>
     </div>
 
@@ -1155,7 +1132,7 @@ document.getElementById('lista-productos').addEventListener('change', async (e) 
   renderLista();
 });
 
-// ---------- pestaña Reordenar: arrastrar y soltar tarjetas, igual que el catálogo publico ----------
+// ---------- pestaña Reordenar: navegación en cascada (marcas -> modelos -> productos) ----------
 const collatorEsReorden = collatorEs; // mismo collator que ya usamos para ordenar
 
 // convierte a numero de forma robusta: Supabase a veces devuelve columnas numericas
@@ -1180,171 +1157,8 @@ function productosDelGrupoReordenar(marca, modelo){
     });
 }
 
-function poblarMarcasReordenar(){
-  const marcas = [...new Set(productos.map(p => p.marca).filter(Boolean))].sort();
-  const sel = document.getElementById('reordenar-marca');
-  const valorPrevio = sel.value;
-  sel.innerHTML = '<option value="">Elegí una marca…</option>' +
-    marcas.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
-  sel.value = marcas.includes(valorPrevio) ? valorPrevio : '';
-}
-
-function poblarModelosReordenar(){
-  const marca = document.getElementById('reordenar-marca').value;
-  const selModelo = document.getElementById('reordenar-modelo');
-  if(!marca){
-    selModelo.innerHTML = '<option value="">Elegí un modelo…</option>';
-    selModelo.disabled = true;
-    selModelo.value = '';
-    return;
-  }
-  const modelos = [...new Set(
-    productos.filter(p => p.marca === marca).map(p => p.modelo).filter(Boolean)
-  )].sort((a,b) => collatorEsReorden.compare(a,b));
-  const haySinModelo = productos.some(p => p.marca === marca && !p.modelo);
-  selModelo.innerHTML = '<option value="">Elegí un modelo…</option>' +
-    modelos.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('') +
-    (haySinModelo ? '<option value="__sin__">Sin modelo asignado</option>' : '');
-  selModelo.disabled = false;
-  selModelo.value = '';
-}
-
-document.getElementById('reordenar-marca').addEventListener('change', () => {
-  poblarModelosReordenar();
-  document.getElementById('lista-reordenar').innerHTML = '';
-  document.getElementById('reordenar-acciones').style.display = 'none';
-});
-
-document.getElementById('reordenar-modelo').addEventListener('change', () => {
-  const marca = document.getElementById('reordenar-marca').value;
-  const modelo = document.getElementById('reordenar-modelo').value;
-  const cont = document.getElementById('lista-reordenar');
-  if(!modelo){
-    cont.innerHTML = '';
-    document.getElementById('reordenar-acciones').style.display = 'none';
-    return;
-  }
-  const grupo = productosDelGrupoReordenar(marca, modelo);
-  if(grupo.length < 2){
-    cont.innerHTML = '';
-    document.getElementById('reordenar-acciones').style.display = 'none';
-    mostrarStatus('error', 'Ese grupo tiene un solo producto (o ninguno), no hay nada para reordenar.');
-    return;
-  }
-  renderGridReordenar(grupo);
-  document.getElementById('reordenar-acciones').style.display = 'flex';
-});
-
-function renderGridReordenar(grupo){
-  const cont = document.getElementById('lista-reordenar');
-  cont.className = 'reordenar-grid';
-  cont.innerHTML = grupo.map((p, i) => {
-    const fotoHtml = p.foto
-      ? `<img src="${escapeHtml(p.foto)}" alt="${escapeHtml(p.nombre)}">`
-      : `<span style="color:#9a9ea8; font-size:12px;">Sin foto</span>`;
-    const precioHtml = p.precio
-      ? `<div class="precio">$${Number(p.precio).toLocaleString('es-AR')}</div>`
-      : `<div class="precio sin">Consultar precio</div>`;
-    return `
-      <div class="card-reordenar" draggable="true" data-id="${p.id}">
-        <div class="photo-wrap">
-          <span class="pos-badge">${i + 1}</span>
-          ${fotoHtml}
-        </div>
-        <div class="body">
-          <span class="marca">${escapeHtml(p.marca) || '—'}</span>
-          <div class="nombre">${escapeHtml(p.nombre)}</div>
-          ${precioHtml}
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function renumerarPosicionesReordenar(){
-  document.querySelectorAll('#lista-reordenar .card-reordenar').forEach((card, i) => {
-    card.querySelector('.pos-badge').textContent = i + 1;
-  });
-}
-
-let cardArrastrada = null;
-document.getElementById('lista-reordenar').addEventListener('dragstart', (e) => {
-  cardArrastrada = e.target.closest('.card-reordenar');
-  if(cardArrastrada) cardArrastrada.classList.add('arrastrando');
-});
-document.getElementById('lista-reordenar').addEventListener('dragend', () => {
-  if(cardArrastrada) cardArrastrada.classList.remove('arrastrando');
-  cardArrastrada = null;
-  renumerarPosicionesReordenar();
-});
-document.getElementById('lista-reordenar').addEventListener('dragover', (e) => {
-  e.preventDefault();
-  const cont = document.getElementById('lista-reordenar');
-  const sobre = e.target.closest('.card-reordenar');
-  if(!cardArrastrada || !sobre || sobre === cardArrastrada) return;
-  // en una grilla, decidimos "antes" o "despues" segun si el mouse esta en la
-  // mitad izquierda o derecha de la tarjeta sobre la que pasamos
-  const rect = sobre.getBoundingClientRect();
-  const despuesDeMedio = (e.clientX - rect.left) > rect.width / 2;
-  cont.insertBefore(cardArrastrada, despuesDeMedio ? sobre.nextSibling : sobre);
-});
-
-document.getElementById('btn-guardar-orden').addEventListener('click', async () => {
-  const cards = [...document.querySelectorAll('#lista-reordenar .card-reordenar')];
-  const btn = document.getElementById('btn-guardar-orden');
-  btn.disabled = true;
-  btn.textContent = 'Guardando…';
-
-  try{
-    for(let i = 0; i < cards.length; i++){
-      const id = parseInt(cards[i].dataset.id, 10);
-      const { error } = await sb.from('productos').update({ orden: i + 1 }).eq('id', id);
-      if(error) throw error;
-    }
-    mostrarStatus('ok', 'Orden guardado. Ya se va a ver así en el catálogo.');
-  }catch(err){
-    mostrarStatus('error', 'Error guardando el orden: ' + err.message);
-  }finally{
-    btn.disabled = false;
-    btn.textContent = 'Guardar orden';
-  }
-
-  await cargarProductos();
-  poblarMarcasReordenar();
-});
-
-// ---------- pestaña Reordenar > modo "Modelos": mover modelos enteros dentro de una marca ----------
-function activarModoReordenar(modo){
-  const botones = { productos: 'modo-reordenar-productos', modelos: 'modo-reordenar-modelos', marcas: 'modo-reordenar-marcas' };
-  const vistas = { productos: 'reordenar-modo-productos', modelos: 'reordenar-modo-modelos', marcas: 'reordenar-modo-marcas' };
-  Object.keys(botones).forEach(k => {
-    document.getElementById(botones[k]).classList.toggle('activo', k === modo);
-    document.getElementById(vistas[k]).style.display = k === modo ? 'block' : 'none';
-  });
-}
-document.getElementById('modo-reordenar-productos').addEventListener('click', () => {
-  activarModoReordenar('productos');
-});
-document.getElementById('modo-reordenar-modelos').addEventListener('click', () => {
-  activarModoReordenar('modelos');
-  poblarMarcasReordenarModelos();
-});
-document.getElementById('modo-reordenar-marcas').addEventListener('click', () => {
-  activarModoReordenar('marcas');
-  renderGridReordenarMarcas();
-});
-
-function poblarMarcasReordenarModelos(){
-  const marcas = [...new Set(productos.map(p => p.marca).filter(Boolean))].sort();
-  const sel = document.getElementById('reordenar-modelos-marca');
-  const valorPrevio = sel.value;
-  sel.innerHTML = '<option value="">Elegí una marca…</option>' +
-    marcas.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
-  sel.value = marcas.includes(valorPrevio) ? valorPrevio : '';
-}
-
 // agrupa los productos de una marca por modelo, y los ordena con el mismo
-// criterio que usa el catálogo público (rangoModelo), para que la grilla
+// criterio que usa el catálogo público (rangoModeloAdmin), para que la grilla
 // arranque mostrando el orden actual real, no uno arbitrario
 function gruposModeloDeMarca(marca){
   const porModelo = new Map(); // modelo (o "__sin__") -> lista de productos
@@ -1366,7 +1180,7 @@ function gruposModeloDeMarca(marca){
 }
 
 // copia liviana de la logica de rangoModelo() de index.html, para que la grilla
-// de "Modelos" arranque mostrando el mismo orden que ya ve el cliente
+// de modelos arranque mostrando el mismo orden que ya ve el cliente
 const PRIORIDAD_MODELO_ADMIN = {
   'ADIDAS': ['FORUM', 'SAMBA', 'CAMPUS'],
   'NIKE': ['DUNK', 'AIR FORCE 1'],
@@ -1396,172 +1210,200 @@ function rangoMarcaAdmin(marca){
   return idx !== -1 ? 100000 + idx : 200000;
 }
 
-// ---------- pestaña Reordenar > modo "Marcas": mover marcas enteras ----------
-function renderGridReordenarMarcas(){
-  const cont = document.getElementById('lista-reordenar-marcas');
-  const marcas = [...new Set(productos.map(p => p.marca).filter(Boolean))].sort((a, b) => {
-    const ra = rangoMarcaAdmin(a), rb = rangoMarcaAdmin(b);
-    if(ra !== rb) return ra - rb;
-    return collatorEsReorden.compare(a, b);
-  });
+// estado de la navegación en cascada: siempre arranca en "marcas"
+let reordenarNivel = 'marcas'; // 'marcas' | 'modelos' | 'productos'
+let reordenarMarcaActual = null;
+let reordenarModeloActual = null;
+
+function renderReordenarCascada(){
+  const cont = document.getElementById('lista-reordenar-cascada');
+  const btnVolver = document.getElementById('btn-reordenar-volver');
+  const breadcrumb = document.getElementById('reordenar-breadcrumb-texto');
+  const aviso = document.getElementById('reordenar-aviso-texto');
   cont.className = 'reordenar-grid';
-  cont.innerHTML = marcas.map((marca, i) => {
-    const muestra = productos.find(p => p.marca === marca && p.foto);
-    const fotoHtml = muestra
-      ? `<img src="${escapeHtml(muestra.foto)}" alt="${escapeHtml(marca)}">`
-      : `<span style="color:#9a9ea8; font-size:12px;">Sin foto</span>`;
-    const cantidad = productos.filter(p => p.marca === marca).length;
-    return `
-      <div class="card-reordenar" draggable="true" data-marca="${escapeHtml(marca)}">
-        <div class="photo-wrap">
-          <span class="pos-badge">${i + 1}</span>
-          ${fotoHtml}
+
+  if(reordenarNivel === 'marcas'){
+    btnVolver.style.display = 'none';
+    breadcrumb.textContent = 'Marcas';
+    aviso.textContent = 'Arrastrá las marcas para cambiar en qué orden aparecen en el catálogo. Hacé clic en "Ver modelos" para entrar y ordenar sus modelos.';
+
+    const marcas = [...new Set(productos.map(p => p.marca).filter(Boolean))].sort((a, b) => {
+      const ra = rangoMarcaAdmin(a), rb = rangoMarcaAdmin(b);
+      if(ra !== rb) return ra - rb;
+      return collatorEsReorden.compare(a, b);
+    });
+    cont.innerHTML = marcas.map((marca, i) => {
+      const muestra = productos.find(p => p.marca === marca && p.foto);
+      const fotoHtml = muestra
+        ? `<img src="${escapeHtml(muestra.foto)}" alt="${escapeHtml(marca)}">`
+        : `<span style="color:#9a9ea8; font-size:12px;">Sin foto</span>`;
+      const cantidad = productos.filter(p => p.marca === marca).length;
+      return `
+        <div class="card-reordenar" draggable="true" data-marca="${escapeHtml(marca)}">
+          <div class="photo-wrap">
+            <span class="pos-badge">${i + 1}</span>
+            ${fotoHtml}
+          </div>
+          <div class="body">
+            <div class="nombre">${escapeHtml(marca)}</div>
+            <div class="cantidad">${cantidad} producto${cantidad === 1 ? '' : 's'}</div>
+            <button type="button" class="btn-entrar-reordenar" data-entrar="marca" data-marca="${escapeHtml(marca)}">Ver modelos →</button>
+          </div>
         </div>
-        <div class="body">
-          <div class="nombre">${escapeHtml(marca)}</div>
-          <div class="cantidad">${cantidad} producto${cantidad === 1 ? '' : 's'}</div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
+      `;
+    }).join('');
 
-function renumerarPosicionesReordenarMarcas(){
-  document.querySelectorAll('#lista-reordenar-marcas .card-reordenar').forEach((card, i) => {
-    card.querySelector('.pos-badge').textContent = i + 1;
-  });
-}
+  }else if(reordenarNivel === 'modelos'){
+    btnVolver.style.display = 'inline-flex';
+    breadcrumb.textContent = `Marcas / ${reordenarMarcaActual}`;
+    aviso.textContent = `Arrastrá los modelos para cambiar en qué orden aparecen dentro de ${reordenarMarcaActual}. Hacé clic en "Ver productos" para ordenar los productos de un modelo puntual.`;
 
-let cardMarcaArrastrada = null;
-document.getElementById('lista-reordenar-marcas').addEventListener('dragstart', (e) => {
-  cardMarcaArrastrada = e.target.closest('.card-reordenar');
-  if(cardMarcaArrastrada) cardMarcaArrastrada.classList.add('arrastrando');
-});
-document.getElementById('lista-reordenar-marcas').addEventListener('dragend', () => {
-  if(cardMarcaArrastrada) cardMarcaArrastrada.classList.remove('arrastrando');
-  cardMarcaArrastrada = null;
-  renumerarPosicionesReordenarMarcas();
-});
-document.getElementById('lista-reordenar-marcas').addEventListener('dragover', (e) => {
-  e.preventDefault();
-  const cont = document.getElementById('lista-reordenar-marcas');
-  const sobre = e.target.closest('.card-reordenar');
-  if(!cardMarcaArrastrada || !sobre || sobre === cardMarcaArrastrada) return;
-  const rect = sobre.getBoundingClientRect();
-  const despuesDeMedio = (e.clientX - rect.left) > rect.width / 2;
-  cont.insertBefore(cardMarcaArrastrada, despuesDeMedio ? sobre.nextSibling : sobre);
-});
-
-document.getElementById('btn-guardar-orden-marcas').addEventListener('click', async () => {
-  const cards = [...document.querySelectorAll('#lista-reordenar-marcas .card-reordenar')];
-  const btn = document.getElementById('btn-guardar-orden-marcas');
-  btn.disabled = true;
-  btn.textContent = 'Guardando…';
-
-  try{
-    const filas = cards.map((card, i) => ({ marca: card.dataset.marca, orden: i + 1 }));
-    const { error } = await sb.from('marcas_orden').upsert(filas, { onConflict: 'marca' });
-    if(error) throw error;
-    mostrarStatus('ok', 'Orden de marcas guardado. Ya se va a ver así en el catálogo.');
-  }catch(err){
-    mostrarStatus('error', 'Error guardando el orden: ' + err.message);
-  }finally{
-    btn.disabled = false;
-    btn.textContent = 'Guardar orden';
-  }
-
-  await cargarProductos();
-  renderGridReordenarMarcas();
-});
-
-document.getElementById('reordenar-modelos-marca').addEventListener('change', () => {
-  const marca = document.getElementById('reordenar-modelos-marca').value;
-  const cont = document.getElementById('lista-reordenar-modelos');
-  if(!marca){
-    cont.innerHTML = '';
-    document.getElementById('reordenar-modelos-acciones').style.display = 'none';
-    return;
-  }
-  const grupos = gruposModeloDeMarca(marca);
-  if(grupos.length < 2){
-    cont.innerHTML = '';
-    document.getElementById('reordenar-modelos-acciones').style.display = 'none';
-    mostrarStatus('error', 'Esa marca tiene un solo modelo (o ninguno), no hay nada para reordenar.');
-    return;
-  }
-  renderGridReordenarModelos(grupos);
-  document.getElementById('reordenar-modelos-acciones').style.display = 'flex';
-});
-
-function renderGridReordenarModelos(grupos){
-  const cont = document.getElementById('lista-reordenar-modelos');
-  cont.className = 'reordenar-grid';
-  cont.innerHTML = grupos.map((g, i) => {
-    const muestra = g.productos.find(p => p.foto) || g.productos[0];
-    const fotoHtml = muestra.foto
-      ? `<img src="${escapeHtml(muestra.foto)}" alt="${escapeHtml(g.modelo)}">`
-      : `<span style="color:#9a9ea8; font-size:12px;">Sin foto</span>`;
-    const nombreModelo = g.modelo === '__sin__' ? 'Sin modelo asignado' : g.modelo;
-    const cantidad = g.productos.length === 1 ? '1 producto' : `${g.productos.length} productos`;
-    return `
-      <div class="card-reordenar" draggable="true" data-modelo="${escapeHtml(g.modelo)}">
-        <div class="photo-wrap">
-          <span class="pos-badge">${i + 1}</span>
-          ${fotoHtml}
-        </div>
-        <div class="body">
-          <span class="marca">${nombreModelo === 'Sin modelo asignado' ? '' : escapeHtml(muestra.marca) || ''}</span>
-          <div class="nombre">${escapeHtml(nombreModelo)}</div>
-          <div class="cantidad">${cantidad}</div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function renumerarPosicionesReordenarModelos(){
-  document.querySelectorAll('#lista-reordenar-modelos .card-reordenar').forEach((card, i) => {
-    card.querySelector('.pos-badge').textContent = i + 1;
-  });
-}
-
-let cardModeloArrastrada = null;
-document.getElementById('lista-reordenar-modelos').addEventListener('dragstart', (e) => {
-  cardModeloArrastrada = e.target.closest('.card-reordenar');
-  if(cardModeloArrastrada) cardModeloArrastrada.classList.add('arrastrando');
-});
-document.getElementById('lista-reordenar-modelos').addEventListener('dragend', () => {
-  if(cardModeloArrastrada) cardModeloArrastrada.classList.remove('arrastrando');
-  cardModeloArrastrada = null;
-  renumerarPosicionesReordenarModelos();
-});
-document.getElementById('lista-reordenar-modelos').addEventListener('dragover', (e) => {
-  e.preventDefault();
-  const cont = document.getElementById('lista-reordenar-modelos');
-  const sobre = e.target.closest('.card-reordenar');
-  if(!cardModeloArrastrada || !sobre || sobre === cardModeloArrastrada) return;
-  const rect = sobre.getBoundingClientRect();
-  const despuesDeMedio = (e.clientX - rect.left) > rect.width / 2;
-  cont.insertBefore(cardModeloArrastrada, despuesDeMedio ? sobre.nextSibling : sobre);
-});
-
-document.getElementById('btn-guardar-orden-modelos').addEventListener('click', async () => {
-  const marca = document.getElementById('reordenar-modelos-marca').value;
-  const cards = [...document.querySelectorAll('#lista-reordenar-modelos .card-reordenar')];
-  const btn = document.getElementById('btn-guardar-orden-modelos');
-  btn.disabled = true;
-  btn.textContent = 'Guardando…';
-
-  try{
-    for(let i = 0; i < cards.length; i++){
-      const modelo = cards[i].dataset.modelo;
-      const filtroUpdate = sb.from('productos').update({ orden_modelo: i + 1 }).eq('marca', marca);
-      const { error } = modelo === '__sin__'
-        ? await filtroUpdate.is('modelo', null)
-        : await filtroUpdate.eq('modelo', modelo);
-      if(error) throw error;
+    const grupos = gruposModeloDeMarca(reordenarMarcaActual);
+    if(grupos.length === 0){
+      cont.innerHTML = '';
+      mostrarStatus('error', 'Esa marca no tiene modelos cargados.');
     }
-    mostrarStatus('ok', 'Orden de modelos guardado. Ya se va a ver así en el catálogo.');
+    cont.innerHTML = grupos.map((g, i) => {
+      const muestra = g.productos.find(p => p.foto) || g.productos[0];
+      const fotoHtml = muestra.foto
+        ? `<img src="${escapeHtml(muestra.foto)}" alt="${escapeHtml(g.modelo)}">`
+        : `<span style="color:#9a9ea8; font-size:12px;">Sin foto</span>`;
+      const nombreModelo = g.modelo === '__sin__' ? 'Sin modelo asignado' : g.modelo;
+      const cantidad = g.productos.length === 1 ? '1 producto' : `${g.productos.length} productos`;
+      return `
+        <div class="card-reordenar" draggable="true" data-modelo="${escapeHtml(g.modelo)}">
+          <div class="photo-wrap">
+            <span class="pos-badge">${i + 1}</span>
+            ${fotoHtml}
+          </div>
+          <div class="body">
+            <span class="marca">${nombreModelo === 'Sin modelo asignado' ? '' : escapeHtml(muestra.marca) || ''}</span>
+            <div class="nombre">${escapeHtml(nombreModelo)}</div>
+            <div class="cantidad">${cantidad}</div>
+            <button type="button" class="btn-entrar-reordenar" data-entrar="modelo" data-modelo="${escapeHtml(g.modelo)}">Ver productos →</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+  }else if(reordenarNivel === 'productos'){
+    btnVolver.style.display = 'inline-flex';
+    const nombreModeloTxt = reordenarModeloActual === '__sin__' ? 'Sin modelo asignado' : reordenarModeloActual;
+    breadcrumb.textContent = `Marcas / ${reordenarMarcaActual} / ${nombreModeloTxt}`;
+    aviso.textContent = 'Arrastrá los productos para cambiar el orden en que se ven en el catálogo público.';
+
+    const grupo = productosDelGrupoReordenar(reordenarMarcaActual, reordenarModeloActual);
+    cont.innerHTML = grupo.map((p, i) => {
+      const fotoHtml = p.foto
+        ? `<img src="${escapeHtml(p.foto)}" alt="${escapeHtml(p.nombre)}">`
+        : `<span style="color:#9a9ea8; font-size:12px;">Sin foto</span>`;
+      const precioHtml = p.precio
+        ? `<div class="precio">$${Number(p.precio).toLocaleString('es-AR')}</div>`
+        : `<div class="precio sin">Consultar precio</div>`;
+      return `
+        <div class="card-reordenar" draggable="true" data-id="${p.id}">
+          <div class="photo-wrap">
+            <span class="pos-badge">${i + 1}</span>
+            ${fotoHtml}
+          </div>
+          <div class="body">
+            <span class="marca">${escapeHtml(p.marca) || '—'}</span>
+            <div class="nombre">${escapeHtml(p.nombre)}</div>
+            ${precioHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+// un solo set de handlers de drag&drop, reusado en cualquier nivel: siempre
+// opera sobre las tarjetas que esten renderizadas en #lista-reordenar-cascada
+function renumerarPosicionesCascada(){
+  document.querySelectorAll('#lista-reordenar-cascada .card-reordenar').forEach((card, i) => {
+    card.querySelector('.pos-badge').textContent = i + 1;
+  });
+}
+
+let cardArrastradaCascada = null;
+const contReordenarCascada = document.getElementById('lista-reordenar-cascada');
+contReordenarCascada.addEventListener('dragstart', (e) => {
+  cardArrastradaCascada = e.target.closest('.card-reordenar');
+  if(cardArrastradaCascada) cardArrastradaCascada.classList.add('arrastrando');
+});
+contReordenarCascada.addEventListener('dragend', () => {
+  if(cardArrastradaCascada) cardArrastradaCascada.classList.remove('arrastrando');
+  cardArrastradaCascada = null;
+  renumerarPosicionesCascada();
+});
+contReordenarCascada.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  const sobre = e.target.closest('.card-reordenar');
+  if(!cardArrastradaCascada || !sobre || sobre === cardArrastradaCascada) return;
+  // en una grilla, decidimos "antes" o "despues" segun si el mouse esta en la
+  // mitad izquierda o derecha de la tarjeta sobre la que pasamos
+  const rect = sobre.getBoundingClientRect();
+  const despuesDeMedio = (e.clientX - rect.left) > rect.width / 2;
+  contReordenarCascada.insertBefore(cardArrastradaCascada, despuesDeMedio ? sobre.nextSibling : sobre);
+});
+
+// clic en "Ver modelos →" / "Ver productos →" para entrar a ese nivel
+contReordenarCascada.addEventListener('click', (e) => {
+  const btn = e.target.closest('.btn-entrar-reordenar');
+  if(!btn) return;
+  if(btn.dataset.entrar === 'marca'){
+    reordenarMarcaActual = btn.dataset.marca;
+    reordenarModeloActual = null;
+    reordenarNivel = 'modelos';
+  }else if(btn.dataset.entrar === 'modelo'){
+    reordenarModeloActual = btn.dataset.modelo;
+    reordenarNivel = 'productos';
+  }
+  renderReordenarCascada();
+});
+
+document.getElementById('btn-reordenar-volver').addEventListener('click', () => {
+  if(reordenarNivel === 'productos'){
+    reordenarNivel = 'modelos';
+    reordenarModeloActual = null;
+  }else if(reordenarNivel === 'modelos'){
+    reordenarNivel = 'marcas';
+    reordenarMarcaActual = null;
+  }
+  renderReordenarCascada();
+});
+
+document.getElementById('btn-guardar-orden-cascada').addEventListener('click', async () => {
+  const cards = [...document.querySelectorAll('#lista-reordenar-cascada .card-reordenar')];
+  const btn = document.getElementById('btn-guardar-orden-cascada');
+  if(cards.length === 0) return;
+  btn.disabled = true;
+  btn.textContent = 'Guardando…';
+
+  try{
+    if(reordenarNivel === 'marcas'){
+      const filas = cards.map((card, i) => ({ marca: card.dataset.marca, orden: i + 1 }));
+      const { error } = await sb.from('marcas_orden').upsert(filas, { onConflict: 'marca' });
+      if(error) throw error;
+      mostrarStatus('ok', 'Orden de marcas guardado. Ya se va a ver así en el catálogo.');
+    }else if(reordenarNivel === 'modelos'){
+      for(let i = 0; i < cards.length; i++){
+        const modelo = cards[i].dataset.modelo;
+        const filtroUpdate = sb.from('productos').update({ orden_modelo: i + 1 }).eq('marca', reordenarMarcaActual);
+        const { error } = modelo === '__sin__'
+          ? await filtroUpdate.is('modelo', null)
+          : await filtroUpdate.eq('modelo', modelo);
+        if(error) throw error;
+      }
+      mostrarStatus('ok', 'Orden de modelos guardado. Ya se va a ver así en el catálogo.');
+    }else if(reordenarNivel === 'productos'){
+      for(let i = 0; i < cards.length; i++){
+        const id = parseInt(cards[i].dataset.id, 10);
+        const { error } = await sb.from('productos').update({ orden: i + 1 }).eq('id', id);
+        if(error) throw error;
+      }
+      mostrarStatus('ok', 'Orden guardado. Ya se va a ver así en el catálogo.');
+    }
   }catch(err){
     mostrarStatus('error', 'Error guardando el orden: ' + err.message);
   }finally{
@@ -1570,6 +1412,7 @@ document.getElementById('btn-guardar-orden-modelos').addEventListener('click', a
   }
 
   await cargarProductos();
+  renderReordenarCascada();
 });
 
 // ---------- modal: abrir / cerrar ----------
@@ -1748,7 +1591,10 @@ document.getElementById('tab-ventas').addEventListener('click', () => {
 });
 document.getElementById('tab-reordenar').addEventListener('click', () => {
   activarTab('tab-reordenar');
-  poblarMarcasReordenar();
+  reordenarNivel = 'marcas';
+  reordenarMarcaActual = null;
+  reordenarModeloActual = null;
+  renderReordenarCascada();
 });
 document.getElementById('tab-boxhero').addEventListener('click', () => {
   activarTab('tab-boxhero');
