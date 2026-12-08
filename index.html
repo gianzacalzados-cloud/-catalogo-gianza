@@ -1404,16 +1404,25 @@ document.getElementById('btn-toggle-talle').addEventListener('click', () => {
   }
 });
 
-// orden pedido para "Filtrar por marca": primero estas, en este orden exacto;
-// el resto de las marcas van despues, ordenadas alfabeticamente.
-const ORDEN_MARCAS_FILTRO = ['ADIDAS', 'NIKE', 'NEW BALANCE', 'VANS', 'JORDAN', 'PUMA'];
+// orden de marcas: manda lo que se haya guardado desde el panel admin
+// (pestaña Reordenar > Marcas, tabla marcas_orden); si una marca todavia no
+// tiene orden manual asignado, cae en este orden de respaldo y despues alfabetico.
+const ORDEN_MARCAS_RESPALDO = ['ADIDAS', 'NIKE', 'NEW BALANCE', 'VANS', 'JORDAN', 'PUMA'];
+let MARCAS_ORDEN_MAP = {}; // { MARCA: numero } cargado desde Supabase en init()
+
+function rangoMarca(marca){
+  if(typeof MARCAS_ORDEN_MAP[marca] === 'number') return MARCAS_ORDEN_MAP[marca];
+  const idx = ORDEN_MARCAS_RESPALDO.indexOf(marca);
+  return idx !== -1 ? 100000 + idx : 200000;
+}
+
 function poblarPildorasMarca(){
   const todas = [...new Set(productos.map(p => p.marca).filter(Boolean))];
-  const prioridad = todas
-    .filter(m => ORDEN_MARCAS_FILTRO.includes(m))
-    .sort((a, b) => ORDEN_MARCAS_FILTRO.indexOf(a) - ORDEN_MARCAS_FILTRO.indexOf(b));
-  const resto = todas.filter(m => !ORDEN_MARCAS_FILTRO.includes(m)).sort();
-  const marcas = [...prioridad, ...resto];
+  const marcas = [...todas].sort((a, b) => {
+    const ra = rangoMarca(a), rb = rangoMarca(b);
+    if(ra !== rb) return ra - rb;
+    return a.localeCompare(b, 'es');
+  });
   const cont = document.getElementById('pildoras-marca');
   cont.innerHTML = ['Todas', ...marcas].map(m => {
     const valor = m === 'Todas' ? '' : m;
@@ -1537,11 +1546,21 @@ const PRIORIDAD_MODELO = {
 };
 const MODELOS_DEPORTIVOS_NIKE = ['PEGASUS', 'ZOOMX', 'SHOX', 'TN', 'V5 RNR', 'V2K', 'P6000', 'DN', 'DN8'];
 
+// convierte a numero de forma robusta: Supabase a veces devuelve columnas
+// numericas como string (segun el tipo de columna), asi que un chequeo
+// "typeof === 'number'" a secas las descarta por error y rompe el orden guardado.
+function numOrNull(v){
+  if(v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isNaN(n) ? null : n;
+}
+
 function rangoModelo(p){
   // si el modelo tiene un orden manual asignado desde el panel de admin
   // (pestaña Reordenar > Modelos), ese orden manda siempre, por encima
   // de la prioridad fija de más abajo.
-  if(typeof p.orden_modelo === 'number') return p.orden_modelo;
+  const ordenModelo = numOrNull(p.orden_modelo);
+  if(ordenModelo !== null) return ordenModelo;
 
   const prioridad = PRIORIDAD_MODELO[p.marca] || [];
   const modelo = (p.modelo || '').trim();
@@ -1551,6 +1570,39 @@ function rangoModelo(p){
   if(idx !== -1) return 100000 + idx;
   if(p.marca === 'NIKE' && MODELOS_DEPORTIVOS_NIKE.includes(modelo)) return 100000 + prioridad.length;
   return 100000 + prioridad.length + 1; // el resto
+}
+
+// orden unico del catalogo: marca -> modelo -> orden manual dentro del modelo -> nombre.
+// se usa siempre que no estemos en "ver todos" (que tiene su propio criterio, por
+// disponibilidad de talles), para que el buscador, las categorias y la navegacion
+// por marca/modelo muestren siempre el mismo orden.
+function ordenarCatalogo(lista){
+  return [...lista].sort((a, b) => {
+    const rma = rangoMarca(a.marca), rmb = rangoMarca(b.marca);
+    if(rma !== rmb) return rma - rmb;
+    if(a.marca !== b.marca) return (a.marca || '').localeCompare(b.marca || '', 'es');
+
+    const ra = rangoModelo(a);
+    const rb = rangoModelo(b);
+    if(ra !== rb) return ra - rb;
+
+    const ma = (a.modelo || '').trim();
+    const mb = (b.modelo || '').trim();
+    // los que todavia no tienen modelo cargado quedan al final, ordenados por nombre
+    if(!ma && mb) return 1;
+    if(ma && !mb) return -1;
+    if(ma !== mb) return ma.localeCompare(mb, 'es');
+
+    // dentro del mismo modelo, respeta el orden manual (arrastrar y soltar en el admin)
+    // si lo tienen cargado; los que no tienen orden asignado quedan al final, por nombre
+    const oa = numOrNull(a.orden);
+    const ob = numOrNull(b.orden);
+    if(oa !== null && ob !== null && oa !== ob) return oa - ob;
+    if(oa !== null && ob === null) return -1;
+    if(oa === null && ob !== null) return 1;
+
+    return a.nombre.localeCompare(b.nombre, 'es');
+  });
 }
 
 function aplicarFiltros(){
@@ -1571,36 +1623,17 @@ function aplicarFiltros(){
     return true;
   });
 
-  // "ver todos los modelos" ordena automaticamente por mas talles disponibles primero
+  // "ver todos los modelos" ordena automaticamente por mas talles disponibles primero;
+  // en cualquier otro listado (busqueda, categoria, marca, modelo) se respeta siempre
+  // el mismo orden configurado (marca -> modelo -> orden manual -> nombre)
   if(modoVerTodos){
     filtrado = [...filtrado].sort((a, b) => {
       const dispA = a.talles.filter(t => t.stock > 0).length;
       const dispB = b.talles.filter(t => t.stock > 0).length;
       return dispB - dispA;
     });
-  }else if(filtroMarca){
-    // al entrar por una marca, agrupa todos los productos del mismo modelo juntos
-    // (ej: todas las FORUM una al lado de la otra, despues todas las SAMBA, etc.),
-    // respetando el orden de prioridad pedido (ver PRIORIDAD_MODELO)
-    filtrado = [...filtrado].sort((a, b) => {
-      const ra = rangoModelo(a);
-      const rb = rangoModelo(b);
-      if(ra !== rb) return ra - rb;
-      const ma = (a.modelo || '').trim();
-      const mb = (b.modelo || '').trim();
-      // los que todavia no tienen modelo cargado quedan al final, ordenados por nombre
-      if(!ma && mb) return 1;
-      if(ma && !mb) return -1;
-      if(ma !== mb) return ma.localeCompare(mb, 'es');
-      // dentro del mismo modelo, respeta el orden manual (arrastrar y soltar en el admin)
-      // si lo tienen cargado; los que no tienen orden asignado quedan al final, por nombre
-      const oa = (typeof a.orden === 'number') ? a.orden : null;
-      const ob = (typeof b.orden === 'number') ? b.orden : null;
-      if(oa !== null && ob !== null && oa !== ob) return oa - ob;
-      if(oa !== null && ob === null) return -1;
-      if(oa === null && ob !== null) return 1;
-      return a.nombre.localeCompare(b.nombre, 'es');
-    });
+  }else{
+    filtrado = ordenarCatalogo(filtrado);
   }
 
   render(filtrado);
@@ -2346,11 +2379,12 @@ async function init(){
 
   // las dos consultas de arranque no dependen una de la otra: se piden en
   // paralelo para no sumar sus tiempos de espera uno atrás del otro.
-  let resProductos, resAjustes;
+  let resProductos, resAjustes, resMarcasOrden;
   try{
-    [resProductos, resAjustes] = await Promise.all([
+    [resProductos, resAjustes, resMarcasOrden] = await Promise.all([
       sb.from('productos').select('*').eq('visible', true).order('id', { ascending: false }),
-      sb.from('ajustes_liquidacion').select('*').eq('id', true).maybeSingle()
+      sb.from('ajustes_liquidacion').select('*').eq('id', true).maybeSingle(),
+      sb.from('marcas_orden').select('*')
     ]);
   }catch(e){
     document.getElementById('total-info').textContent = 'Error cargando el catálogo';
@@ -2360,6 +2394,14 @@ async function init(){
   if(resProductos.error){
     document.getElementById('total-info').textContent = 'Error cargando el catálogo';
     return;
+  }
+
+  // orden manual de marcas guardado desde el panel admin; si la tabla todavia no
+  // existe (no se corrio la migracion) o esta vacia, simplemente no hay nada que
+  // cargar y se usa el orden de respaldo (ORDEN_MARCAS_RESPALDO)
+  MARCAS_ORDEN_MAP = {};
+  if(resMarcasOrden && !resMarcasOrden.error && resMarcasOrden.data){
+    resMarcasOrden.data.forEach(r => { MARCAS_ORDEN_MAP[r.marca] = r.orden; });
   }
   productosTodos = (resProductos.data || []).map(p => ({
     ...p,
