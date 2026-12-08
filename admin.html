@@ -648,6 +648,7 @@
       <div class="tabs-admin" style="margin-bottom:14px;">
         <button class="tab-admin activo" id="modo-reordenar-productos" type="button">Productos</button>
         <button class="tab-admin" id="modo-reordenar-modelos" type="button">Modelos</button>
+        <button class="tab-admin" id="modo-reordenar-marcas" type="button">Marcas</button>
       </div>
 
       <div id="reordenar-modo-productos">
@@ -680,6 +681,19 @@
 
         <div class="reordenar-acciones" id="reordenar-modelos-acciones" style="display:none;">
           <button class="btn-guardar-modal" id="btn-guardar-orden-modelos">Guardar orden</button>
+        </div>
+      </div>
+
+      <div id="reordenar-modo-marcas" style="display:none;">
+        <div class="reordenar-aviso">
+          Arrastrá las <b>marcas</b> para cambiar en qué orden aparecen en todo el catálogo público
+          (pastillas de "Filtrar por marca", y el orden general de los modelos cuando se busca por texto).
+        </div>
+
+        <div id="lista-reordenar-marcas"></div>
+
+        <div class="reordenar-acciones" id="reordenar-marcas-acciones" style="display:flex;">
+          <button class="btn-guardar-modal" id="btn-guardar-orden-marcas">Guardar orden</button>
         </div>
       </div>
     </div>
@@ -927,18 +941,28 @@ document.getElementById('login-password').addEventListener('keydown', (e) => {
 });
 
 // ---------- carga de productos ----------
+let marcasOrdenGuardado = {}; // { MARCA: numero }, cargado desde la tabla marcas_orden
+
 async function cargarProductos(){
   const cont = document.getElementById('lista-productos');
   cont.className = 'loading';
   cont.textContent = 'Cargando productos…';
 
-  const { data, error } = await sb.from('productos').select('*').order('nombre', { ascending: true });
+  const [{ data, error }, resMarcasOrden] = await Promise.all([
+    sb.from('productos').select('*').order('nombre', { ascending: true }),
+    sb.from('marcas_orden').select('*')
+  ]);
   if(error){ mostrarStatus('error', 'Error cargando productos: ' + error.message); cont.textContent = ''; return; }
   productos = (data || []).map(p => ({
     ...p,
     talles: p.talles || [],
     stockTotal: (p.talles || []).reduce((acc,t) => acc + (t.stock||0), 0)
   }));
+
+  marcasOrdenGuardado = {};
+  if(resMarcasOrden && !resMarcasOrden.error && resMarcasOrden.data){
+    resMarcasOrden.data.forEach(r => { marcasOrdenGuardado[r.marca] = r.orden; });
+  }
 
   poblarFiltros();
   renderLista();
@@ -1134,12 +1158,21 @@ document.getElementById('lista-productos').addEventListener('change', async (e) 
 // ---------- pestaña Reordenar: arrastrar y soltar tarjetas, igual que el catálogo publico ----------
 const collatorEsReorden = collatorEs; // mismo collator que ya usamos para ordenar
 
+// convierte a numero de forma robusta: Supabase a veces devuelve columnas numericas
+// como string (segun el tipo de columna), asi que un chequeo "typeof === 'number'"
+// a secas las descarta por error y hace que el orden guardado no se respete.
+function numOrNull(v){
+  if(v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isNaN(n) ? null : n;
+}
+
 function productosDelGrupoReordenar(marca, modelo){
   return productos
     .filter(p => p.marca === marca && (modelo === '__sin__' ? !p.modelo : p.modelo === modelo))
     .sort((a, b) => {
-      const oa = (typeof a.orden === 'number') ? a.orden : null;
-      const ob = (typeof b.orden === 'number') ? b.orden : null;
+      const oa = numOrNull(a.orden);
+      const ob = numOrNull(b.orden);
       if(oa !== null && ob !== null && oa !== ob) return oa - ob;
       if(oa !== null && ob === null) return -1;
       if(oa === null && ob !== null) return 1;
@@ -1281,18 +1314,24 @@ document.getElementById('btn-guardar-orden').addEventListener('click', async () 
 });
 
 // ---------- pestaña Reordenar > modo "Modelos": mover modelos enteros dentro de una marca ----------
+function activarModoReordenar(modo){
+  const botones = { productos: 'modo-reordenar-productos', modelos: 'modo-reordenar-modelos', marcas: 'modo-reordenar-marcas' };
+  const vistas = { productos: 'reordenar-modo-productos', modelos: 'reordenar-modo-modelos', marcas: 'reordenar-modo-marcas' };
+  Object.keys(botones).forEach(k => {
+    document.getElementById(botones[k]).classList.toggle('activo', k === modo);
+    document.getElementById(vistas[k]).style.display = k === modo ? 'block' : 'none';
+  });
+}
 document.getElementById('modo-reordenar-productos').addEventListener('click', () => {
-  document.getElementById('modo-reordenar-productos').classList.add('activo');
-  document.getElementById('modo-reordenar-modelos').classList.remove('activo');
-  document.getElementById('reordenar-modo-productos').style.display = 'block';
-  document.getElementById('reordenar-modo-modelos').style.display = 'none';
+  activarModoReordenar('productos');
 });
 document.getElementById('modo-reordenar-modelos').addEventListener('click', () => {
-  document.getElementById('modo-reordenar-modelos').classList.add('activo');
-  document.getElementById('modo-reordenar-productos').classList.remove('activo');
-  document.getElementById('reordenar-modo-modelos').style.display = 'block';
-  document.getElementById('reordenar-modo-productos').style.display = 'none';
+  activarModoReordenar('modelos');
   poblarMarcasReordenarModelos();
+});
+document.getElementById('modo-reordenar-marcas').addEventListener('click', () => {
+  activarModoReordenar('marcas');
+  renderGridReordenarMarcas();
 });
 
 function poblarMarcasReordenarModelos(){
@@ -1337,7 +1376,8 @@ const PRIORIDAD_MODELO_ADMIN = {
 };
 const MODELOS_DEPORTIVOS_NIKE_ADMIN = ['PEGASUS', 'ZOOMX', 'SHOX', 'TN', 'V5 RNR', 'V2K', 'P6000', 'DN', 'DN8'];
 function rangoModeloAdmin(p){
-  if(typeof p.orden_modelo === 'number') return p.orden_modelo;
+  const ordenModelo = numOrNull(p.orden_modelo);
+  if(ordenModelo !== null) return ordenModelo;
   const prioridad = PRIORIDAD_MODELO_ADMIN[p.marca] || [];
   const modelo = (p.modelo || '').trim();
   const idx = prioridad.indexOf(modelo);
@@ -1345,6 +1385,94 @@ function rangoModeloAdmin(p){
   if(p.marca === 'NIKE' && MODELOS_DEPORTIVOS_NIKE_ADMIN.includes(modelo)) return 100000 + prioridad.length;
   return 100000 + prioridad.length + 1;
 }
+
+// mismo criterio de orden de marcas que usa el catálogo público: lo guardado en
+// marcas_orden manda; si una marca no tiene orden manual, cae en este respaldo
+const ORDEN_MARCAS_RESPALDO_ADMIN = ['ADIDAS', 'NIKE', 'NEW BALANCE', 'VANS', 'JORDAN', 'PUMA'];
+function rangoMarcaAdmin(marca){
+  const guardado = numOrNull(marcasOrdenGuardado[marca]);
+  if(guardado !== null) return guardado;
+  const idx = ORDEN_MARCAS_RESPALDO_ADMIN.indexOf(marca);
+  return idx !== -1 ? 100000 + idx : 200000;
+}
+
+// ---------- pestaña Reordenar > modo "Marcas": mover marcas enteras ----------
+function renderGridReordenarMarcas(){
+  const cont = document.getElementById('lista-reordenar-marcas');
+  const marcas = [...new Set(productos.map(p => p.marca).filter(Boolean))].sort((a, b) => {
+    const ra = rangoMarcaAdmin(a), rb = rangoMarcaAdmin(b);
+    if(ra !== rb) return ra - rb;
+    return collatorEsReorden.compare(a, b);
+  });
+  cont.className = 'reordenar-grid';
+  cont.innerHTML = marcas.map((marca, i) => {
+    const muestra = productos.find(p => p.marca === marca && p.foto);
+    const fotoHtml = muestra
+      ? `<img src="${escapeHtml(muestra.foto)}" alt="${escapeHtml(marca)}">`
+      : `<span style="color:#9a9ea8; font-size:12px;">Sin foto</span>`;
+    const cantidad = productos.filter(p => p.marca === marca).length;
+    return `
+      <div class="card-reordenar" draggable="true" data-marca="${escapeHtml(marca)}">
+        <div class="photo-wrap">
+          <span class="pos-badge">${i + 1}</span>
+          ${fotoHtml}
+        </div>
+        <div class="body">
+          <div class="nombre">${escapeHtml(marca)}</div>
+          <div class="cantidad">${cantidad} producto${cantidad === 1 ? '' : 's'}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renumerarPosicionesReordenarMarcas(){
+  document.querySelectorAll('#lista-reordenar-marcas .card-reordenar').forEach((card, i) => {
+    card.querySelector('.pos-badge').textContent = i + 1;
+  });
+}
+
+let cardMarcaArrastrada = null;
+document.getElementById('lista-reordenar-marcas').addEventListener('dragstart', (e) => {
+  cardMarcaArrastrada = e.target.closest('.card-reordenar');
+  if(cardMarcaArrastrada) cardMarcaArrastrada.classList.add('arrastrando');
+});
+document.getElementById('lista-reordenar-marcas').addEventListener('dragend', () => {
+  if(cardMarcaArrastrada) cardMarcaArrastrada.classList.remove('arrastrando');
+  cardMarcaArrastrada = null;
+  renumerarPosicionesReordenarMarcas();
+});
+document.getElementById('lista-reordenar-marcas').addEventListener('dragover', (e) => {
+  e.preventDefault();
+  const cont = document.getElementById('lista-reordenar-marcas');
+  const sobre = e.target.closest('.card-reordenar');
+  if(!cardMarcaArrastrada || !sobre || sobre === cardMarcaArrastrada) return;
+  const rect = sobre.getBoundingClientRect();
+  const despuesDeMedio = (e.clientX - rect.left) > rect.width / 2;
+  cont.insertBefore(cardMarcaArrastrada, despuesDeMedio ? sobre.nextSibling : sobre);
+});
+
+document.getElementById('btn-guardar-orden-marcas').addEventListener('click', async () => {
+  const cards = [...document.querySelectorAll('#lista-reordenar-marcas .card-reordenar')];
+  const btn = document.getElementById('btn-guardar-orden-marcas');
+  btn.disabled = true;
+  btn.textContent = 'Guardando…';
+
+  try{
+    const filas = cards.map((card, i) => ({ marca: card.dataset.marca, orden: i + 1 }));
+    const { error } = await sb.from('marcas_orden').upsert(filas, { onConflict: 'marca' });
+    if(error) throw error;
+    mostrarStatus('ok', 'Orden de marcas guardado. Ya se va a ver así en el catálogo.');
+  }catch(err){
+    mostrarStatus('error', 'Error guardando el orden: ' + err.message);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = 'Guardar orden';
+  }
+
+  await cargarProductos();
+  renderGridReordenarMarcas();
+});
 
 document.getElementById('reordenar-modelos-marca').addEventListener('change', () => {
   const marca = document.getElementById('reordenar-modelos-marca').value;
