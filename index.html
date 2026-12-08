@@ -1555,11 +1555,32 @@ function numOrNull(v){
   return Number.isNaN(n) ? null : n;
 }
 
+// mapa marca|||modelo -> orden_modelo, construido a partir de CUALQUIER producto
+// del grupo que lo tenga asignado. Esto es necesario porque orden_modelo se guarda
+// por producto (no por modelo), asi que un producto nuevo agregado a un modelo que
+// ya fue ordenado antes (ej: cargaste una zapatilla nueva al modelo "530" de NEW
+// BALANCE) nace sin ese dato en null; sin este mapa, ese producto se iria al final
+// en vez de respetar el lugar que ya tiene su modelo.
+let MODELO_ORDEN_MAP = {}; // { "MARCA|||modelo": numero }
+function construirModeloOrdenMap(){
+  // se construye sobre TODOS los productos (incluidos sin stock), asi un modelo ya
+  // ordenado sigue informando el orden aunque el producto que lo tenga asignado
+  // este agotado en este momento
+  MODELO_ORDEN_MAP = {};
+  productosTodos.forEach(p => {
+    const om = numOrNull(p.orden_modelo);
+    if(om === null) return;
+    const key = p.marca + '|||' + (p.modelo || '').trim();
+    if(!(key in MODELO_ORDEN_MAP)) MODELO_ORDEN_MAP[key] = om;
+  });
+}
+
 function rangoModelo(p){
-  // si el modelo tiene un orden manual asignado desde el panel de admin
-  // (pestaña Reordenar > Modelos), ese orden manda siempre, por encima
-  // de la prioridad fija de más abajo.
-  const ordenModelo = numOrNull(p.orden_modelo);
+  // si el modelo (de cualquier producto del mismo grupo marca+modelo) tiene un
+  // orden manual asignado desde el panel de admin (pestaña Reordenar > Modelos),
+  // ese orden manda siempre, por encima de la prioridad fija de más abajo.
+  const key = p.marca + '|||' + (p.modelo || '').trim();
+  const ordenModelo = numOrNull(MODELO_ORDEN_MAP[key]);
   if(ordenModelo !== null) return ordenModelo;
 
   const prioridad = PRIORIDAD_MODELO[p.marca] || [];
@@ -1594,12 +1615,15 @@ function ordenarCatalogo(lista){
     if(ma !== mb) return ma.localeCompare(mb, 'es');
 
     // dentro del mismo modelo, respeta el orden manual (arrastrar y soltar en el admin)
-    // si lo tienen cargado; los que no tienen orden asignado quedan al final, por nombre
+    // si lo tienen cargado; un producto nuevo (sin orden asignado todavia) se muestra
+    // primero, no al final, para que no quede "perdido" hasta que alguien lo reordene
+    // a mano; entre varios nuevos, el mas reciente (id mas alto) va primero
     const oa = numOrNull(a.orden);
     const ob = numOrNull(b.orden);
     if(oa !== null && ob !== null && oa !== ob) return oa - ob;
-    if(oa !== null && ob === null) return -1;
-    if(oa === null && ob !== null) return 1;
+    if(oa !== null && ob === null) return 1;
+    if(oa === null && ob !== null) return -1;
+    if(oa === null && ob === null && a.id !== b.id) return b.id - a.id;
 
     return a.nombre.localeCompare(b.nombre, 'es');
   });
@@ -2424,6 +2448,7 @@ async function init(){
   document.getElementById('total-info').textContent = `${productos.length} modelos`;
   document.getElementById('banner-sub').textContent = `${productos.length} modelos con stock, de todas las marcas`;
 
+  construirModeloOrdenMap();
   construirGruposModelo();
   renderTiles();
   poblarPildorasMarca();
