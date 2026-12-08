@@ -160,6 +160,76 @@ const collatorEs = new Intl.Collator('es', { sensitivity: 'base', numeric: true 
 
 let productos = [];
 
+// mismo orden de marcas y modelos que usa el catálogo principal (configurado desde
+// el panel admin); si una marca o modelo todavia no tiene orden manual asignado,
+// cae en este orden de respaldo y despues alfabetico.
+const ORDEN_MARCAS_RESPALDO = ['ADIDAS', 'NIKE', 'NEW BALANCE', 'VANS', 'JORDAN', 'PUMA'];
+const PRIORIDAD_MODELO = {
+  'ADIDAS': ['FORUM', 'SAMBA', 'CAMPUS'],
+  'NIKE': ['DUNK', 'AIR FORCE 1'],
+  'JORDAN': ['JORDAN RETRO 4'],
+  'VANS': ['KNU', 'HYLANE'],
+  'NEW BALANCE': ['530', '9060']
+};
+const MODELOS_DEPORTIVOS_NIKE = ['PEGASUS', 'ZOOMX', 'SHOX', 'TN', 'V5 RNR', 'V2K', 'P6000', 'DN', 'DN8'];
+let MARCAS_ORDEN_MAP = {}; // { MARCA: numero } cargado desde Supabase en init()
+
+// convierte a numero de forma robusta: Supabase a veces devuelve columnas numericas
+// como string, asi que un chequeo "typeof === 'number'" a secas las descarta por
+// error y rompe el orden guardado.
+function numOrNull(v){
+  if(v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isNaN(n) ? null : n;
+}
+
+function rangoMarca(marca){
+  const guardado = numOrNull(MARCAS_ORDEN_MAP[marca]);
+  if(guardado !== null) return guardado;
+  const idx = ORDEN_MARCAS_RESPALDO.indexOf(marca);
+  return idx !== -1 ? 100000 + idx : 200000;
+}
+
+function rangoModelo(p){
+  // el orden manual asignado desde el panel de admin (pestaña Reordenar > Modelos)
+  // manda siempre, por encima de la prioridad fija de más abajo
+  const ordenModelo = numOrNull(p.orden_modelo);
+  if(ordenModelo !== null) return ordenModelo;
+
+  const prioridad = PRIORIDAD_MODELO[p.marca] || [];
+  const modelo = (p.modelo || '').trim();
+  const idx = prioridad.indexOf(modelo);
+  if(idx !== -1) return 100000 + idx;
+  if(p.marca === 'NIKE' && MODELOS_DEPORTIVOS_NIKE.includes(modelo)) return 100000 + prioridad.length;
+  return 100000 + prioridad.length + 1;
+}
+
+function ordenarProductos(lista){
+  return [...lista].sort((a, b) => {
+    const rma = rangoMarca(a.marca), rmb = rangoMarca(b.marca);
+    if(rma !== rmb) return rma - rmb;
+    if(a.marca !== b.marca) return collatorEs.compare(a.marca || '', b.marca || '');
+
+    const ra = rangoModelo(a), rb = rangoModelo(b);
+    if(ra !== rb) return ra - rb;
+
+    const ma = (a.modelo || '').trim();
+    const mb = (b.modelo || '').trim();
+    if(!ma && mb) return 1;
+    if(ma && !mb) return -1;
+    if(ma !== mb) return collatorEs.compare(ma, mb);
+
+    // dentro del mismo modelo, respeta el orden manual (arrastrar y soltar en el admin)
+    const oa = numOrNull(a.orden);
+    const ob = numOrNull(b.orden);
+    if(oa !== null && ob !== null && oa !== ob) return oa - ob;
+    if(oa !== null && ob === null) return -1;
+    if(oa === null && ob !== null) return 1;
+
+    return collatorEs.compare(a.nombre, b.nombre);
+  });
+}
+
 function poblarFiltros(){
   const marcas = [...new Set(productos.map(p => p.marca).filter(Boolean))].sort((a,b) => collatorEs.compare(a,b));
   document.getElementById('filtro-marca').innerHTML =
@@ -178,12 +248,14 @@ function productosFiltrados(){
   const marca = document.getElementById('filtro-marca').value;
   const talle = document.getElementById('filtro-talle').value;
 
-  return productos.filter(p => {
+  const filtrado = productos.filter(p => {
     if(q && !p.nombre.toLowerCase().includes(q) && !(p.marca||'').toLowerCase().includes(q)) return false;
     if(marca && p.marca !== marca) return false;
     if(talle && !p.talles.some(t => t.talle === talle && t.stock > 0)) return false;
     return true;
   });
+
+  return ordenarProductos(filtrado);
 }
 
 function render(){
@@ -235,9 +307,12 @@ async function init(){
   document.getElementById('grid').innerHTML = '';
   document.getElementById('empty-state').style.display = 'none';
 
-  let res;
+  let res, resMarcasOrden;
   try{
-    res = await sb.from('productos').select('id, nombre, marca, foto, talles').eq('visible', true).order('id', { ascending: false });
+    [res, resMarcasOrden] = await Promise.all([
+      sb.from('productos').select('id, nombre, marca, modelo, orden, orden_modelo, foto, talles').eq('visible', true).order('id', { ascending: false }),
+      sb.from('marcas_orden').select('*')
+    ]);
   }catch(e){
     document.getElementById('empty-state').textContent = 'No se pudo cargar el catálogo. Probá de nuevo en un momento.';
     document.getElementById('empty-state').style.display = 'block';
@@ -247,6 +322,11 @@ async function init(){
     document.getElementById('empty-state').textContent = 'No se pudo cargar el catálogo. Probá de nuevo en un momento.';
     document.getElementById('empty-state').style.display = 'block';
     return;
+  }
+
+  MARCAS_ORDEN_MAP = {};
+  if(resMarcasOrden && !resMarcasOrden.error && resMarcasOrden.data){
+    resMarcasOrden.data.forEach(r => { MARCAS_ORDEN_MAP[r.marca] = r.orden; });
   }
 
   const todos = (res.data || []).map(p => ({
