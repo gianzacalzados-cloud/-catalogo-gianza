@@ -597,6 +597,7 @@
       <button class="tab-admin activo" id="tab-catalogo" type="button">Catálogo</button>
       <button class="tab-admin" id="tab-ventas" type="button">Ventas <span class="tab-badge" id="ventas-badge" style="display:none;">0</span></button>
       <button class="tab-admin" id="tab-reordenar" type="button">Reordenar</button>
+      <button class="tab-admin" id="tab-portadas" type="button">Portadas</button>
       <button class="tab-admin" id="tab-boxhero" type="button">BoxHero</button>
       <button class="tab-admin" id="tab-movimientos" type="button">Movimientos</button>
       <button class="tab-admin" id="tab-liquidacion" type="button">Liquidación</button>
@@ -673,6 +674,16 @@
       <div class="reordenar-acciones" id="reordenar-cascada-acciones">
         <button class="btn-guardar-modal" id="btn-guardar-orden-cascada">Guardar orden</button>
       </div>
+    </div>
+
+    <div id="vista-portadas" style="display:none;">
+      <div class="boxhero-seccion-titulo">Fotos de portada de la pantalla de inicio</div>
+      <div class="reordenar-aviso">
+        Esta es la foto que se ve en cada tarjeta de la pantalla principal de la web (ADIDAS, NIKE, etc.).
+        Subí una foto nueva para cambiarla cuando quieras, o apretá "Usar automática" para que vuelva a
+        elegirse sola (la de un producto con stock de esa marca o categoría).
+      </div>
+      <div id="lista-portadas" class="loading">Cargando…</div>
     </div>
 
     <div id="vista-boxhero" style="display:none;">
@@ -1468,7 +1479,7 @@ document.getElementById('campo-foto').addEventListener('input', (e) => actualiza
 function renderTalles(talles){
   const rows = document.getElementById('talles-rows');
   rows.innerHTML = talles.map(t => `
-    <div class="talle-row">
+    <div class="talle-row" data-boxhero-id="${t.boxhero_id !== undefined && t.boxhero_id !== null ? escapeHtml(String(t.boxhero_id)) : ''}">
       <input class="talle-nombre" value="${escapeHtml(t.talle)}" placeholder="Talle" />
       <input class="talle-stock" type="number" min="0" value="${escapeHtml(t.stock)}" placeholder="Stock" />
       <button type="button" class="btn-quitar-talle">&times;</button>
@@ -1489,6 +1500,116 @@ document.getElementById('btn-add-talle').addEventListener('click', () => {
 document.getElementById('talles-rows').addEventListener('click', (e) => {
   const btn = e.target.closest('.btn-quitar-talle');
   if(btn) btn.closest('.talle-row').remove();
+});
+
+// ---------- portadas de la pantalla de inicio ----------
+const TILES_PORTADAS = [
+  { label: "ADIDAS",      tipo: "marca",     valor: "ADIDAS" },
+  { label: "NIKE",        tipo: "marca",     valor: "NIKE" },
+  { label: "JORDAN",      tipo: "marca",     valor: "JORDAN" },
+  { label: "NEW BALANCE", tipo: "marca",     valor: "NEW BALANCE" },
+  { label: "VANS",        tipo: "marca",     valor: "VANS" },
+  { label: "PUMA",        tipo: "marca",     valor: "PUMA" },
+  { label: "CONVERSE",    tipo: "marca",     valor: "CONVERSE" },
+  { label: "DC",          tipo: "marca",     valor: "DC" },
+  { label: "ON CLOUD",    tipo: "marca",     valor: "ON CLOUD" },
+  { label: "NIKE MIND",   tipo: "categoria", valor: "Nike Mind" },
+  { label: "INFANTILES",  tipo: "categoria", valor: "Infantil" },
+  { label: "OJOTAS",      tipo: "categoria", valor: "Ojotas" },
+  { label: "LIQUIDACIÓN", tipo: "liquidacion", valor: true },
+];
+
+let portadasGuardadas = {}; // { LABEL: foto_url } -- lo que el admin eligió a mano
+
+function fotoAutomaticaTile(tile){
+  let matches;
+  if(tile.tipo === 'marca'){
+    matches = productos.filter(p => p.marca === tile.valor && p.categoria === 'Adulto' && p.foto && p.stockTotal > 0);
+  } else if(tile.tipo === 'liquidacion'){
+    matches = productos.filter(p => p.foto && p.stockTotal > 0);
+  } else {
+    matches = productos.filter(p => p.categoria === tile.valor && p.foto && p.stockTotal > 0);
+  }
+  return matches[0] ? matches[0].foto : '';
+}
+
+async function cargarPortadas(){
+  const cont = document.getElementById('lista-portadas');
+  if(cont){ cont.className = 'loading'; cont.textContent = 'Cargando…'; }
+  const { data, error } = await sb.from('tile_portadas').select('*');
+  portadasGuardadas = {};
+  if(!error && data){
+    data.forEach(r => { portadasGuardadas[r.label] = r.foto; });
+  }
+  renderPortadas();
+}
+
+function renderPortadas(){
+  const cont = document.getElementById('lista-portadas');
+  if(!cont) return;
+  cont.className = '';
+  cont.innerHTML = TILES_PORTADAS.map(tile => {
+    const manual = portadasGuardadas[tile.label];
+    const foto = manual || fotoAutomaticaTile(tile);
+    return `
+      <div class="boxhero-fila" data-label="${escapeHtml(tile.label)}">
+        ${foto ? `<img src="${escapeHtml(foto)}" alt="" />` : '<div style="width:38px;height:38px;border-radius:7px;background:var(--img-bg);flex-shrink:0;"></div>'}
+        <div class="info">
+          <div class="nombre">${escapeHtml(tile.label)}</div>
+          <div class="detalle">${manual ? 'Foto fija elegida a mano' : 'Foto automática (de un producto con stock)'}</div>
+        </div>
+        <button type="button" class="btn-subir-foto btn-subir-portada" data-label="${escapeHtml(tile.label)}">📷 Subir foto</button>
+        ${manual ? `<button type="button" class="talle-row-borrar-individual btn-quitar-portada" data-label="${escapeHtml(tile.label)}" title="Volver a automática">✕</button>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+document.getElementById('lista-portadas').addEventListener('click', async (e) => {
+  const btnSubir = e.target.closest('.btn-subir-portada');
+  if(btnSubir){
+    const label = btnSubir.dataset.label;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.addEventListener('change', async () => {
+      const file = input.files[0];
+      if(!file) return;
+      btnSubir.disabled = true;
+      const textoOriginal = btnSubir.textContent;
+      btnSubir.textContent = 'Subiendo…';
+      try{
+        const extension = file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'') || 'jpg';
+        const nombreArchivo = `portada-${label.toLowerCase().replace(/[^a-z0-9]/g,'')}-${Date.now()}.${extension}`;
+        const { error: errorSubida } = await sb.storage.from('productos').upload(nombreArchivo, file, { cacheControl:'3600', upsert:false });
+        if(errorSubida) throw errorSubida;
+        const { data } = sb.storage.from('productos').getPublicUrl(nombreArchivo);
+        const { error: errorGuardar } = await sb.from('tile_portadas').upsert({ label, foto: data.publicUrl }, { onConflict: 'label' });
+        if(errorGuardar) throw errorGuardar;
+        portadasGuardadas[label] = data.publicUrl;
+        mostrarStatus('ok', 'Portada actualizada.');
+        renderPortadas();
+      }catch(err){
+        mostrarStatus('error', 'Error subiendo la portada: ' + err.message);
+      }finally{
+        btnSubir.disabled = false;
+        btnSubir.textContent = textoOriginal;
+      }
+    });
+    input.click();
+    return;
+  }
+  const btnQuitar = e.target.closest('.btn-quitar-portada');
+  if(btnQuitar){
+    const label = btnQuitar.dataset.label;
+    const ok = confirm(`¿Volver "${label}" a la foto automática?`);
+    if(!ok) return;
+    const { error } = await sb.from('tile_portadas').delete().eq('label', label);
+    if(error){ mostrarStatus('error', 'No se pudo quitar: ' + error.message); return; }
+    delete portadasGuardadas[label];
+    mostrarStatus('ok', 'Portada vuelta a automática.');
+    renderPortadas();
+  }
 });
 
 // ---------- subir foto desde PC ----------
@@ -1528,10 +1649,18 @@ function leerFormularioModal(){
   const categoria = document.getElementById('campo-categoria').value;
   const precio = parseFloat(document.getElementById('campo-precio').value) || 0;
   const foto = document.getElementById('campo-foto').value.trim();
-  const talles = [...document.querySelectorAll('#talles-rows .talle-row')].map(row => ({
-    talle: row.querySelector('.talle-nombre').value.trim(),
-    stock: parseInt(row.querySelector('.talle-stock').value, 10) || 0
-  })).filter(t => t.talle !== '');
+  const talles = [...document.querySelectorAll('#talles-rows .talle-row')].map(row => {
+    const t = {
+      talle: row.querySelector('.talle-nombre').value.trim(),
+      stock: parseInt(row.querySelector('.talle-stock').value, 10) || 0
+    };
+    // preserva el vinculo con BoxHero de este talle (si lo tenia) -- sin esto,
+    // cada vez que se edita el producto (precio, foto, categoria, talles...)
+    // se perdia la conexion con BoxHero y el stock dejaba de actualizarse solo.
+    const boxheroId = row.dataset.boxheroId;
+    if(boxheroId){ t.boxhero_id = isNaN(Number(boxheroId)) ? boxheroId : Number(boxheroId); }
+    return t;
+  }).filter(t => t.talle !== '');
 
   return { nombre, marca, modelo: modelo || null, categoria: categoria || null, precio, foto, talles };
 }
@@ -1573,12 +1702,13 @@ document.getElementById('btn-borrar-modal').addEventListener('click', async () =
 
 // ---------- tabs ----------
 function activarTab(idActivo){
-  ['tab-catalogo', 'tab-ventas', 'tab-reordenar', 'tab-boxhero', 'tab-movimientos', 'tab-liquidacion', 'tab-estadisticas'].forEach(id => {
+  ['tab-catalogo', 'tab-ventas', 'tab-reordenar', 'tab-portadas', 'tab-boxhero', 'tab-movimientos', 'tab-liquidacion', 'tab-estadisticas'].forEach(id => {
     document.getElementById(id).classList.toggle('activo', id === idActivo);
   });
   document.getElementById('vista-catalogo').style.display = idActivo === 'tab-catalogo' ? 'block' : 'none';
   document.getElementById('vista-ventas').style.display = idActivo === 'tab-ventas' ? 'block' : 'none';
   document.getElementById('vista-reordenar').style.display = idActivo === 'tab-reordenar' ? 'block' : 'none';
+  document.getElementById('vista-portadas').style.display = idActivo === 'tab-portadas' ? 'block' : 'none';
   document.getElementById('vista-boxhero').style.display = idActivo === 'tab-boxhero' ? 'block' : 'none';
   document.getElementById('vista-movimientos').style.display = idActivo === 'tab-movimientos' ? 'block' : 'none';
   document.getElementById('vista-liquidacion').style.display = idActivo === 'tab-liquidacion' ? 'block' : 'none';
@@ -1595,6 +1725,10 @@ document.getElementById('tab-reordenar').addEventListener('click', () => {
   reordenarMarcaActual = null;
   reordenarModeloActual = null;
   renderReordenarCascada();
+});
+document.getElementById('tab-portadas').addEventListener('click', () => {
+  activarTab('tab-portadas');
+  cargarPortadas();
 });
 document.getElementById('tab-boxhero').addEventListener('click', () => {
   activarTab('tab-boxhero');
