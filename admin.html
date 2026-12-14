@@ -189,9 +189,12 @@
   }
   .toolbar input[type="text"]::placeholder{ color:var(--text-faint); }
   .toolbar input[type="text"]:focus{ outline:none; border-color:var(--accent); }
-  .filtros-row{ display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
+  .filtros-row{
+    display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start;
+    background:var(--bg-soft); border:1px solid var(--card-border); border-radius:12px; padding:14px 16px;
+  }
   .filtros-row select{
-    flex:1 1 150px; background:var(--bg-soft); border:1px solid var(--card-border); color:var(--text);
+    flex:1 1 150px; background:var(--card); border:1px solid var(--card-border); color:var(--text);
     border-radius:9px; padding:10px 12px; font-size:12.5px; font-weight:600; letter-spacing:0.01em;
     cursor:pointer; transition: border-color .15s ease;
     -webkit-appearance:none; appearance:none;
@@ -199,12 +202,22 @@
     background-repeat:no-repeat; background-position:right 12px center; padding-right:28px;
   }
   .filtros-row select:hover, .filtros-row select:focus{ outline:none; border-color:var(--accent); }
+  .filtros-grupo{
+    display:flex; flex-direction:column; gap:6px;
+    padding-right:18px; border-right:1px solid var(--card-border);
+  }
+  .filtros-grupo:last-of-type{ border-right:none; padding-right:0; }
+  .filtros-grupo-titulo{
+    font-size:10px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-faint);
+  }
+  .filtros-grupo-campos{ display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
   .filtro-campo{ display:flex; flex-direction:column; gap:4px; flex:1 1 150px; }
   .filtro-campo label{
     font-size:10.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--text-faint);
     padding-left:1px;
   }
   .filtro-campo select{ width:100%; flex:unset; }
+  .filtros-row .btn-limpiar-filtros{ align-self:flex-end; }
   .btn-limpiar-filtros{
     background:none; border:1px solid var(--card-border); color:var(--text-dim);
     border-radius:9px; padding:9px 15px; font-size:12.5px; font-weight:600; cursor:pointer; flex-shrink:0;
@@ -526,10 +539,13 @@
 
     .toolbar{ margin-bottom:14px; }
     .toolbar input[type="text"]{ padding:11px 14px; font-size:13.5px; }
+    .filtros-row{ flex-direction:column; gap:14px; padding:12px; }
+    .filtros-grupo{ border-right:none; padding-right:0; border-bottom:1px solid var(--card-border); padding-bottom:12px; width:100%; }
+    .filtros-grupo:last-of-type{ border-bottom:none; padding-bottom:0; }
     .filtros-row select{ flex:1 1 calc(50% - 4px); font-size:12px; padding:9px 10px; padding-right:24px; }
     .filtro-campo{ flex:1 1 calc(50% - 4px); }
     .filtro-campo select{ flex:unset; font-size:12px; padding:9px 10px; padding-right:24px; }
-    .btn-limpiar-filtros, .btn-reordenar{ flex:1 1 100%; text-align:center; }
+    .filtros-row .btn-limpiar-filtros, .btn-reordenar{ flex:1 1 100%; text-align:center; align-self:stretch; }
 
     /* filas de producto: un poco más compactas, el toggle y el chevron
        se mantienen visibles sin que el texto se corte */
@@ -597,7 +613,7 @@
       <button class="tab-admin activo" id="tab-catalogo" type="button">Catálogo</button>
       <button class="tab-admin" id="tab-ventas" type="button">Ventas <span class="tab-badge" id="ventas-badge" style="display:none;">0</span></button>
       <button class="tab-admin" id="tab-reordenar" type="button">Reordenar</button>
-      <button class="tab-admin" id="tab-portadas" type="button">Portadas</button>
+      <button class="tab-admin" id="tab-categorias" type="button">Categorías</button>
       <button class="tab-admin" id="tab-boxhero" type="button">BoxHero</button>
       <button class="tab-admin" id="tab-movimientos" type="button">Movimientos</button>
       <button class="tab-admin" id="tab-liquidacion" type="button">Liquidación</button>
@@ -608,48 +624,63 @@
       <div class="toolbar">
         <input type="text" id="buscador-admin" placeholder="Buscar por nombre, marca o código…" />
         <div class="filtros-row">
-          <div class="filtro-campo">
-            <label for="filtro-marca">Marca</label>
-            <select id="filtro-marca"><option value="">Todas las marcas</option></select>
+          <div class="filtros-grupo">
+            <div class="filtros-grupo-titulo">Producto</div>
+            <div class="filtros-grupo-campos">
+              <div class="filtro-campo">
+                <label for="filtro-marca">Marca</label>
+                <select id="filtro-marca"><option value="">Todas las marcas</option></select>
+              </div>
+              <div class="filtro-campo">
+                <label for="filtro-categoria">Categoría</label>
+                <select id="filtro-categoria">
+                  <option value="">Todas las categorías</option>
+                  <option value="Adulto">Adulto</option>
+                  <option value="Infantil">Infantil</option>
+                  <option value="Ojotas">Ojotas</option>
+                  <option value="Nike Mind">Nike Mind</option>
+                  <option value="__sin_categoria__">Sin categoría</option>
+                </select>
+              </div>
+              <div class="filtro-campo">
+                <label for="filtro-modelo">Modelo</label>
+                <select id="filtro-modelo">
+                  <option value="">Todos los modelos</option>
+                  <option value="__sin__">Sin modelo asignado</option>
+                </select>
+              </div>
+            </div>
           </div>
-          <div class="filtro-campo">
-            <label for="filtro-categoria">Categoría</label>
-            <select id="filtro-categoria">
-              <option value="">Todas las categorías</option>
-              <option value="Adulto">Adulto</option>
-              <option value="Infantil">Infantil</option>
-              <option value="Ojotas">Ojotas</option>
-              <option value="Nike Mind">Nike Mind</option>
-              <option value="__sin_categoria__">Sin categoría</option>
-            </select>
+          <div class="filtros-grupo">
+            <div class="filtros-grupo-titulo">Disponibilidad</div>
+            <div class="filtros-grupo-campos">
+              <div class="filtro-campo">
+                <label for="filtro-talle">Talle</label>
+                <select id="filtro-talle"><option value="">Todos los talles</option></select>
+              </div>
+              <div class="filtro-campo">
+                <label for="filtro-precio">Precio cargado</label>
+                <select id="filtro-precio">
+                  <option value="">Todos los precios</option>
+                  <option value="__sin__">Sin precio cargado</option>
+                  <option value="__con__">Con precio cargado</option>
+                </select>
+              </div>
+            </div>
           </div>
-          <div class="filtro-campo">
-            <label for="filtro-talle">Talle</label>
-            <select id="filtro-talle"><option value="">Todos los talles</option></select>
-          </div>
-          <div class="filtro-campo">
-            <label for="filtro-modelo">Modelo</label>
-            <select id="filtro-modelo">
-              <option value="">Todos los modelos</option>
-              <option value="__sin__">Sin modelo asignado</option>
-            </select>
-          </div>
-          <div class="filtro-campo">
-            <label for="filtro-precio">Precio cargado</label>
-            <select id="filtro-precio">
-              <option value="">Todos los precios</option>
-              <option value="__sin__">Sin precio cargado</option>
-              <option value="__con__">Con precio cargado</option>
-            </select>
-          </div>
-          <div class="filtro-campo">
-            <label for="orden-admin">Ordenar por</label>
-            <select id="orden-admin">
-              <option value="nombre-asc">Nombre A-Z</option>
-              <option value="nombre-desc">Nombre Z-A</option>
-              <option value="precio-asc">Precio: menor a mayor</option>
-              <option value="precio-desc">Precio: mayor a menor</option>
-            </select>
+          <div class="filtros-grupo">
+            <div class="filtros-grupo-titulo">Orden</div>
+            <div class="filtros-grupo-campos">
+              <div class="filtro-campo">
+                <label for="orden-admin">Ordenar por</label>
+                <select id="orden-admin">
+                  <option value="nombre-asc">Nombre A-Z</option>
+                  <option value="nombre-desc">Nombre Z-A</option>
+                  <option value="precio-asc">Precio: menor a mayor</option>
+                  <option value="precio-desc">Precio: mayor a menor</option>
+                </select>
+              </div>
+            </div>
           </div>
           <button class="btn-limpiar-filtros" id="btn-limpiar-filtros">Limpiar filtros</button>
         </div>
@@ -676,14 +707,16 @@
       </div>
     </div>
 
-    <div id="vista-portadas" style="display:none;">
-      <div class="boxhero-seccion-titulo">Fotos de portada de la pantalla de inicio</div>
+    <div id="vista-categorias" style="display:none;">
+      <div class="boxhero-seccion-titulo">Tarjetas de la pantalla de inicio</div>
       <div class="reordenar-aviso">
-        Esta es la foto que se ve en cada tarjeta de la pantalla principal de la web (ADIDAS, NIKE, etc.).
-        Subí una foto nueva para cambiarla cuando quieras, o apretá "Usar automática" para que vuelva a
-        elegirse sola (la de un producto con stock de esa marca o categoría).
+        Acá se arma la pantalla principal de la web: qué marcas o categorías tienen tarjeta propia, en qué orden
+        aparecen y qué foto muestran. Para sumar una marca nueva (ej. ASICS), apretá "+ Agregar marca" — se crea
+        la tarjeta al instante, con una foto automática hasta que subas una. Las flechas cambian el orden, y la
+        "✕" borra la tarjeta (no borra productos, solo la tarjeta).
       </div>
-      <div id="lista-portadas" class="loading">Cargando…</div>
+      <button type="button" class="btn-nuevo" id="btn-agregar-categoria" style="margin-bottom:14px;">+ Agregar marca</button>
+      <div id="lista-categorias" class="loading">Cargando…</div>
     </div>
 
     <div id="vista-boxhero" style="display:none;">
@@ -930,15 +963,17 @@ document.getElementById('login-password').addEventListener('keydown', (e) => {
 
 // ---------- carga de productos ----------
 let marcasOrdenGuardado = {}; // { MARCA: numero }, cargado desde la tabla marcas_orden
+let modelosOrdenGuardado = {}; // { "MARCA|modelo": numero }, cargado desde la tabla modelos_orden
 
 async function cargarProductos(){
   const cont = document.getElementById('lista-productos');
   cont.className = 'loading';
   cont.textContent = 'Cargando productos…';
 
-  const [{ data, error }, resMarcasOrden] = await Promise.all([
+  const [{ data, error }, resMarcasOrden, resModelosOrden] = await Promise.all([
     sb.from('productos').select('*').order('nombre', { ascending: true }),
-    sb.from('marcas_orden').select('*')
+    sb.from('marcas_orden').select('*'),
+    sb.from('modelos_orden').select('*')
   ]);
   if(error){ mostrarStatus('error', 'Error cargando productos: ' + error.message); cont.textContent = ''; return; }
   productos = (data || []).map(p => ({
@@ -950,6 +985,15 @@ async function cargarProductos(){
   marcasOrdenGuardado = {};
   if(resMarcasOrden && !resMarcasOrden.error && resMarcasOrden.data){
     resMarcasOrden.data.forEach(r => { marcasOrdenGuardado[r.marca] = r.orden; });
+  }
+
+  // orden de modelos guardado UNA VEZ por marca+modelo (no por producto), asi que
+  // un producto nuevo que se agregue a un modelo ya ordenado lo hereda solo, sin
+  // volverse a desordenar. si la tabla todavia no existe (no se corrio la
+  // migracion) o esta vacia, cae en el respaldo de rangoModeloAdmin (PRIORIDAD_MODELO_ADMIN)
+  modelosOrdenGuardado = {};
+  if(resModelosOrden && !resModelosOrden.error && resModelosOrden.data){
+    resModelosOrden.data.forEach(r => { modelosOrdenGuardado[`${r.marca}|${r.modelo}`] = r.orden; });
   }
 
   poblarFiltros();
@@ -1201,10 +1245,10 @@ const PRIORIDAD_MODELO_ADMIN = {
 };
 const MODELOS_DEPORTIVOS_NIKE_ADMIN = ['PEGASUS', 'ZOOMX', 'SHOX', 'TN', 'V5 RNR', 'V2K', 'P6000', 'DN', 'DN8'];
 function rangoModeloAdmin(p){
-  const ordenModelo = numOrNull(p.orden_modelo);
+  const modelo = (p.modelo || '').trim();
+  const ordenModelo = numOrNull(modelosOrdenGuardado[`${p.marca}|${modelo}`]);
   if(ordenModelo !== null) return ordenModelo;
   const prioridad = PRIORIDAD_MODELO_ADMIN[p.marca] || [];
-  const modelo = (p.modelo || '').trim();
   const idx = prioridad.indexOf(modelo);
   if(idx !== -1) return 100000 + idx;
   if(p.marca === 'NIKE' && MODELOS_DEPORTIVOS_NIKE_ADMIN.includes(modelo)) return 100000 + prioridad.length;
@@ -1398,12 +1442,15 @@ document.getElementById('btn-guardar-orden-cascada').addEventListener('click', a
       if(error) throw error;
       mostrarStatus('ok', 'Orden de marcas guardado. Ya se va a ver así en el catálogo.');
     }else if(reordenarNivel === 'modelos'){
-      for(let i = 0; i < cards.length; i++){
-        const modelo = cards[i].dataset.modelo;
-        const filtroUpdate = sb.from('productos').update({ orden_modelo: i + 1 }).eq('marca', reordenarMarcaActual);
-        const { error } = modelo === '__sin__'
-          ? await filtroUpdate.is('modelo', null)
-          : await filtroUpdate.eq('modelo', modelo);
+      // se guarda una sola vez por marca+modelo (no por producto): asi, un producto
+      // nuevo que se agregue despues a este modelo hereda el orden solo, sin
+      // desordenarse (antes quedaba pegado en orden_modelo de cada producto, y los
+      // que se agregaban mas tarde no lo heredaban).
+      const filas = cards
+        .filter(card => card.dataset.modelo !== '__sin__')
+        .map((card, i) => ({ marca: reordenarMarcaActual, modelo: card.dataset.modelo, orden: i + 1 }));
+      if(filas.length > 0){
+        const { error } = await sb.from('modelos_orden').upsert(filas, { onConflict: 'marca,modelo' });
         if(error) throw error;
       }
       mostrarStatus('ok', 'Orden de modelos guardado. Ya se va a ver así en el catálogo.');
@@ -1502,73 +1549,72 @@ document.getElementById('talles-rows').addEventListener('click', (e) => {
   if(btn) btn.closest('.talle-row').remove();
 });
 
-// ---------- portadas de la pantalla de inicio ----------
-const TILES_PORTADAS = [
-  { label: "ADIDAS",      tipo: "marca",     valor: "ADIDAS" },
-  { label: "NIKE",        tipo: "marca",     valor: "NIKE" },
-  { label: "JORDAN",      tipo: "marca",     valor: "JORDAN" },
-  { label: "NEW BALANCE", tipo: "marca",     valor: "NEW BALANCE" },
-  { label: "VANS",        tipo: "marca",     valor: "VANS" },
-  { label: "PUMA",        tipo: "marca",     valor: "PUMA" },
-  { label: "CONVERSE",    tipo: "marca",     valor: "CONVERSE" },
-  { label: "DC",          tipo: "marca",     valor: "DC" },
-  { label: "ON CLOUD",    tipo: "marca",     valor: "ON CLOUD" },
-  { label: "NIKE MIND",   tipo: "categoria", valor: "Nike Mind" },
-  { label: "INFANTILES",  tipo: "categoria", valor: "Infantil" },
-  { label: "OJOTAS",      tipo: "categoria", valor: "Ojotas" },
-  { label: "LIQUIDACIÓN", tipo: "liquidacion", valor: true },
-];
+// ---------- categorías de la pantalla de inicio (marcas con tarjeta propia) ----------
+let categoriasHome = []; // filas de la tabla categorias_home, ordenadas por "orden"
 
-let portadasGuardadas = {}; // { LABEL: foto_url } -- lo que el admin eligió a mano
-
-function fotoAutomaticaTile(tile){
+function fotoAutomaticaCategoria(cat){
   let matches;
-  if(tile.tipo === 'marca'){
-    matches = productos.filter(p => p.marca === tile.valor && p.categoria === 'Adulto' && p.foto && p.stockTotal > 0);
-  } else if(tile.tipo === 'liquidacion'){
+  if(cat.tipo === 'marca'){
+    matches = productos.filter(p => p.marca === cat.valor && p.categoria === 'Adulto' && p.foto && p.stockTotal > 0);
+  } else if(cat.tipo === 'liquidacion'){
     matches = productos.filter(p => p.foto && p.stockTotal > 0);
   } else {
-    matches = productos.filter(p => p.categoria === tile.valor && p.foto && p.stockTotal > 0);
+    matches = productos.filter(p => p.categoria === cat.valor && p.foto && p.stockTotal > 0);
   }
   return matches[0] ? matches[0].foto : '';
 }
 
-async function cargarPortadas(){
-  const cont = document.getElementById('lista-portadas');
+async function cargarCategorias(){
+  const cont = document.getElementById('lista-categorias');
   if(cont){ cont.className = 'loading'; cont.textContent = 'Cargando…'; }
-  const { data, error } = await sb.from('tile_portadas').select('*');
-  portadasGuardadas = {};
-  if(!error && data){
-    data.forEach(r => { portadasGuardadas[r.label] = r.foto; });
+  const { data, error } = await sb.from('categorias_home').select('*').order('orden', { ascending: true });
+  if(error){
+    if(cont){ cont.className = ''; cont.textContent = 'No se pudo cargar (¿ya corriste categorias_home_schema.sql en Supabase?).'; }
+    return;
   }
-  renderPortadas();
+  categoriasHome = data || [];
+  renderCategorias();
 }
 
-function renderPortadas(){
-  const cont = document.getElementById('lista-portadas');
+function renderCategorias(){
+  const cont = document.getElementById('lista-categorias');
   if(!cont) return;
   cont.className = '';
-  cont.innerHTML = TILES_PORTADAS.map(tile => {
-    const manual = portadasGuardadas[tile.label];
-    const foto = manual || fotoAutomaticaTile(tile);
+  cont.innerHTML = categoriasHome.map((cat, i) => {
+    const foto = cat.foto || fotoAutomaticaCategoria(cat);
     return `
-      <div class="boxhero-fila" data-label="${escapeHtml(tile.label)}">
+      <div class="boxhero-fila" data-id="${cat.id}">
         ${foto ? `<img src="${escapeHtml(foto)}" alt="" />` : '<div style="width:38px;height:38px;border-radius:7px;background:var(--img-bg);flex-shrink:0;"></div>'}
         <div class="info">
-          <div class="nombre">${escapeHtml(tile.label)}</div>
-          <div class="detalle">${manual ? 'Foto fija elegida a mano' : 'Foto automática (de un producto con stock)'}</div>
+          <div class="nombre">${escapeHtml(cat.label)}</div>
+          <div class="detalle">${cat.foto ? 'Foto fija elegida a mano' : 'Foto automática (de un producto con stock)'}</div>
         </div>
-        <button type="button" class="btn-subir-foto btn-subir-portada" data-label="${escapeHtml(tile.label)}">📷 Subir foto</button>
-        ${manual ? `<button type="button" class="talle-row-borrar-individual btn-quitar-portada" data-label="${escapeHtml(tile.label)}" title="Volver a automática">✕</button>` : ''}
+        <button type="button" class="talle-row-borrar-individual btn-mover-categoria" data-id="${cat.id}" data-dir="-1" title="Subir" ${i === 0 ? 'disabled' : ''}>▲</button>
+        <button type="button" class="talle-row-borrar-individual btn-mover-categoria" data-id="${cat.id}" data-dir="1" title="Bajar" ${i === categoriasHome.length - 1 ? 'disabled' : ''}>▼</button>
+        <button type="button" class="btn-subir-foto btn-subir-portada" data-id="${cat.id}">📷 Subir foto</button>
+        ${cat.foto ? `<button type="button" class="talle-row-borrar-individual btn-quitar-portada" data-id="${cat.id}" title="Volver a automática">↺</button>` : ''}
+        <button type="button" class="talle-row-borrar-individual btn-borrar-categoria" data-id="${cat.id}" title="Borrar tarjeta">✕</button>
       </div>
     `;
   }).join('');
 }
 
-document.getElementById('lista-portadas').addEventListener('click', async (e) => {
+document.getElementById('btn-agregar-categoria').addEventListener('click', async () => {
+  const nombre = prompt('¿Qué marca querés agregar? (tiene que escribirse igual que en el campo "Marca" de los productos, ej: ASICS)');
+  if(!nombre || !nombre.trim()) return;
+  const valor = nombre.trim();
+  const label = valor.toUpperCase();
+  const maxOrden = categoriasHome.reduce((max, c) => Math.max(max, c.orden), -1);
+  const { error } = await sb.from('categorias_home').insert({ label, tipo: 'marca', valor, orden: maxOrden + 1 });
+  if(error){ mostrarStatus('error', 'No se pudo agregar: ' + error.message); return; }
+  mostrarStatus('ok', `"${label}" agregada. Ya aparece en la pantalla de inicio.`);
+  cargarCategorias();
+});
+
+document.getElementById('lista-categorias').addEventListener('click', async (e) => {
   const btnSubir = e.target.closest('.btn-subir-portada');
   if(btnSubir){
-    const label = btnSubir.dataset.label;
+    const id = Number(btnSubir.dataset.id);
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
@@ -1580,15 +1626,14 @@ document.getElementById('lista-portadas').addEventListener('click', async (e) =>
       btnSubir.textContent = 'Subiendo…';
       try{
         const extension = file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'') || 'jpg';
-        const nombreArchivo = `portada-${label.toLowerCase().replace(/[^a-z0-9]/g,'')}-${Date.now()}.${extension}`;
+        const nombreArchivo = `portada-${id}-${Date.now()}.${extension}`;
         const { error: errorSubida } = await sb.storage.from('productos').upload(nombreArchivo, file, { cacheControl:'3600', upsert:false });
         if(errorSubida) throw errorSubida;
         const { data } = sb.storage.from('productos').getPublicUrl(nombreArchivo);
-        const { error: errorGuardar } = await sb.from('tile_portadas').upsert({ label, foto: data.publicUrl }, { onConflict: 'label' });
+        const { error: errorGuardar } = await sb.from('categorias_home').update({ foto: data.publicUrl }).eq('id', id);
         if(errorGuardar) throw errorGuardar;
-        portadasGuardadas[label] = data.publicUrl;
         mostrarStatus('ok', 'Portada actualizada.');
-        renderPortadas();
+        cargarCategorias();
       }catch(err){
         mostrarStatus('error', 'Error subiendo la portada: ' + err.message);
       }finally{
@@ -1601,14 +1646,39 @@ document.getElementById('lista-portadas').addEventListener('click', async (e) =>
   }
   const btnQuitar = e.target.closest('.btn-quitar-portada');
   if(btnQuitar){
-    const label = btnQuitar.dataset.label;
-    const ok = confirm(`¿Volver "${label}" a la foto automática?`);
-    if(!ok) return;
-    const { error } = await sb.from('tile_portadas').delete().eq('label', label);
+    const id = Number(btnQuitar.dataset.id);
+    const { error } = await sb.from('categorias_home').update({ foto: null }).eq('id', id);
     if(error){ mostrarStatus('error', 'No se pudo quitar: ' + error.message); return; }
-    delete portadasGuardadas[label];
     mostrarStatus('ok', 'Portada vuelta a automática.');
-    renderPortadas();
+    cargarCategorias();
+    return;
+  }
+  const btnBorrar = e.target.closest('.btn-borrar-categoria');
+  if(btnBorrar){
+    const id = Number(btnBorrar.dataset.id);
+    const cat = categoriasHome.find(c => c.id === id);
+    const ok = confirm(`¿Borrar la tarjeta "${cat ? cat.label : ''}" de la pantalla de inicio? Los productos no se tocan.`);
+    if(!ok) return;
+    const { error } = await sb.from('categorias_home').delete().eq('id', id);
+    if(error){ mostrarStatus('error', 'No se pudo borrar: ' + error.message); return; }
+    mostrarStatus('ok', 'Tarjeta borrada.');
+    cargarCategorias();
+    return;
+  }
+  const btnMover = e.target.closest('.btn-mover-categoria');
+  if(btnMover){
+    const id = Number(btnMover.dataset.id);
+    const dir = Number(btnMover.dataset.dir);
+    const i = categoriasHome.findIndex(c => c.id === id);
+    const j = i + dir;
+    if(i === -1 || j < 0 || j >= categoriasHome.length) return;
+    const a = categoriasHome[i], b = categoriasHome[j];
+    const { error } = await sb.from('categorias_home').upsert([
+      { id: a.id, label: a.label, tipo: a.tipo, valor: a.valor, foto: a.foto, orden: b.orden },
+      { id: b.id, label: b.label, tipo: b.tipo, valor: b.valor, foto: b.foto, orden: a.orden }
+    ]);
+    if(error){ mostrarStatus('error', 'No se pudo reordenar: ' + error.message); return; }
+    cargarCategorias();
   }
 });
 
@@ -1702,13 +1772,13 @@ document.getElementById('btn-borrar-modal').addEventListener('click', async () =
 
 // ---------- tabs ----------
 function activarTab(idActivo){
-  ['tab-catalogo', 'tab-ventas', 'tab-reordenar', 'tab-portadas', 'tab-boxhero', 'tab-movimientos', 'tab-liquidacion', 'tab-estadisticas'].forEach(id => {
+  ['tab-catalogo', 'tab-ventas', 'tab-reordenar', 'tab-categorias', 'tab-boxhero', 'tab-movimientos', 'tab-liquidacion', 'tab-estadisticas'].forEach(id => {
     document.getElementById(id).classList.toggle('activo', id === idActivo);
   });
   document.getElementById('vista-catalogo').style.display = idActivo === 'tab-catalogo' ? 'block' : 'none';
   document.getElementById('vista-ventas').style.display = idActivo === 'tab-ventas' ? 'block' : 'none';
   document.getElementById('vista-reordenar').style.display = idActivo === 'tab-reordenar' ? 'block' : 'none';
-  document.getElementById('vista-portadas').style.display = idActivo === 'tab-portadas' ? 'block' : 'none';
+  document.getElementById('vista-categorias').style.display = idActivo === 'tab-categorias' ? 'block' : 'none';
   document.getElementById('vista-boxhero').style.display = idActivo === 'tab-boxhero' ? 'block' : 'none';
   document.getElementById('vista-movimientos').style.display = idActivo === 'tab-movimientos' ? 'block' : 'none';
   document.getElementById('vista-liquidacion').style.display = idActivo === 'tab-liquidacion' ? 'block' : 'none';
@@ -1726,9 +1796,9 @@ document.getElementById('tab-reordenar').addEventListener('click', () => {
   reordenarModeloActual = null;
   renderReordenarCascada();
 });
-document.getElementById('tab-portadas').addEventListener('click', () => {
-  activarTab('tab-portadas');
-  cargarPortadas();
+document.getElementById('tab-categorias').addEventListener('click', () => {
+  activarTab('tab-categorias');
+  cargarCategorias();
 });
 document.getElementById('tab-boxhero').addEventListener('click', () => {
   activarTab('tab-boxhero');

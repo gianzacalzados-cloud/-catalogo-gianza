@@ -1100,30 +1100,30 @@ registrarVisita('pageview');
 
 // Tarjetas de la pantalla de inicio: marcas propias + categorías especiales.
 // tipo "marca" filtra por el campo marca; tipo "categoria" filtra por el campo categoria.
-const TILES = [
-  { label: "LIQUIDACIÓN", tipo: "liquidacion", valor: true },
-  { label: "ADIDAS",      tipo: "marca",     valor: "ADIDAS" },
-  { label: "NIKE",        tipo: "marca",     valor: "NIKE" },
-  { label: "JORDAN",      tipo: "marca",     valor: "JORDAN" },
-  { label: "NEW BALANCE", tipo: "marca",     valor: "NEW BALANCE" },
-  { label: "VANS",        tipo: "marca",     valor: "VANS" },
-  { label: "PUMA",        tipo: "marca",     valor: "PUMA" },
-  { label: "CONVERSE",    tipo: "marca",     valor: "CONVERSE" },
-  { label: "DC",          tipo: "marca",     valor: "DC" },
-  { label: "ON CLOUD",    tipo: "marca",     valor: "ON CLOUD" },
-  { label: "NIKE MIND",   tipo: "categoria", valor: "Nike Mind" },
-  { label: "INFANTILES",  tipo: "categoria", valor: "Infantil" },
-  { label: "OJOTAS",      tipo: "categoria", valor: "Ojotas" },
+// Se cargan de verdad desde la tabla categorias_home en init() (se administran
+// desde el panel admin, pestaña "Categorías": agregar marca, reordenar, foto, borrar).
+// Esta lista de acá es solo el respaldo por si esa tabla no existe todavía o está vacía;
+// en ese caso "foto" vale null y cada tarjeta elige su foto automáticamente
+// (o la fija de TILE_COVERS_RESPALDO, por nombre de producto, más abajo).
+let TILES = [
+  { label: "LIQUIDACIÓN", tipo: "liquidacion", valor: true,          foto: null },
+  { label: "ADIDAS",      tipo: "marca",       valor: "ADIDAS",      foto: null },
+  { label: "NIKE",        tipo: "marca",       valor: "NIKE",        foto: null },
+  { label: "JORDAN",      tipo: "marca",       valor: "JORDAN",      foto: null },
+  { label: "NEW BALANCE", tipo: "marca",       valor: "NEW BALANCE", foto: null },
+  { label: "VANS",        tipo: "marca",       valor: "VANS",        foto: null },
+  { label: "PUMA",        tipo: "marca",       valor: "PUMA",        foto: null },
+  { label: "CONVERSE",    tipo: "marca",       valor: "CONVERSE",    foto: null },
+  { label: "DC",          tipo: "marca",       valor: "DC",          foto: null },
+  { label: "ON CLOUD",    tipo: "marca",       valor: "ON CLOUD",    foto: null },
+  { label: "NIKE MIND",   tipo: "categoria",   valor: "Nike Mind",   foto: null },
+  { label: "INFANTILES",  tipo: "categoria",   valor: "Infantil",    foto: null },
+  { label: "OJOTAS",      tipo: "categoria",   valor: "Ojotas",      foto: null },
 ];
 
-// Fotos de portada elegidas a mano desde el panel admin (pestaña "Portadas"),
-// cargadas en init() desde la tabla tile_portadas. Tienen prioridad sobre
-// TILE_COVERS y sobre la foto automática.
-let TILE_PORTADAS_MAP = {}; // { LABEL: foto_url }
-
-// Fotos de portada elegidas a mano para algunas tarjetas (por nombre exacto del producto).
-// Las tarjetas que no están acá eligen su foto automáticamente.
-const TILE_COVERS = {
+// Respaldo de fotos fijas por nombre exacto de producto, usado solo cuando
+// categorias_home todavía no existe/está vacía (antes de correr la migración).
+const TILE_COVERS_RESPALDO = {
   "NIKE": "NIKE AIR FORCE 1 BLANCAS",
   "ADIDAS": "FORUM GRAFITE",
   "NEW BALANCE": "NEWBALANCE 530",
@@ -1340,8 +1340,10 @@ function renderTiles(){
   cont.innerHTML = tilesAMostrar.map(tile => {
     const matches = productos.filter(p => coincideConTile(p, tile));
 
-    let fotoPortada = TILE_PORTADAS_MAP[tile.label] || null;
-    const nombreFijo = TILE_COVERS[tile.label];
+    // tile.foto es la URL elegida a mano desde el panel (tabla categorias_home);
+    // si todavía no se corrió esa migración, cae al respaldo fijo por nombre de producto.
+    let fotoPortada = tile.foto || null;
+    const nombreFijo = TILE_COVERS_RESPALDO[tile.label];
     if(!fotoPortada && nombreFijo){
       const fijo = productosTodos.find(p => p.nombre === nombreFijo);
       if(fijo) fotoPortada = fijo.foto;
@@ -1420,6 +1422,11 @@ function rangoMarca(marca){
   const idx = ORDEN_MARCAS_RESPALDO.indexOf(marca);
   return idx !== -1 ? 100000 + idx : 200000;
 }
+
+// orden de modelos: guardado UNA VEZ por marca+modelo (tabla modelos_orden), no por
+// producto -- asi un producto nuevo que se agregue a un modelo ya ordenado hereda
+// ese orden solo, en vez de quedar desordenado hasta que alguien lo note.
+let MODELOS_ORDEN_MAP = {}; // { "MARCA|modelo": numero } cargado desde Supabase en init()
 
 function poblarPildorasMarca(){
   const todas = [...new Set(productos.map(p => p.marca).filter(Boolean))];
@@ -1562,15 +1569,15 @@ function numOrNull(v){
 
 function rangoModelo(p){
   // si el modelo tiene un orden manual asignado desde el panel de admin
-  // (pestaña Reordenar > Modelos), ese orden manda siempre, por encima
-  // de la prioridad fija de más abajo.
-  const ordenModelo = numOrNull(p.orden_modelo);
+  // (pestaña Reordenar > Modelos, tabla modelos_orden), ese orden manda
+  // siempre, por encima de la prioridad fija de más abajo.
+  const modelo = (p.modelo || '').trim();
+  const ordenModelo = numOrNull(MODELOS_ORDEN_MAP[`${p.marca}|${modelo}`]);
   if(ordenModelo !== null) return ordenModelo;
 
   const prioridad = PRIORIDAD_MODELO[p.marca] || [];
-  const modelo = (p.modelo || '').trim();
   const idx = prioridad.indexOf(modelo);
-  // los rangos manuales (orden_modelo) usan numeros bajos (1, 2, 3...), asi que
+  // los rangos manuales (modelos_orden) usan numeros bajos (1, 2, 3...), asi que
   // la prioridad fija y el resto se corren bien arriba para no pisarse con ellos
   if(idx !== -1) return 100000 + idx;
   if(p.marca === 'NIKE' && MODELOS_DEPORTIVOS_NIKE.includes(modelo)) return 100000 + prioridad.length;
@@ -2384,13 +2391,14 @@ async function init(){
 
   // las dos consultas de arranque no dependen una de la otra: se piden en
   // paralelo para no sumar sus tiempos de espera uno atrás del otro.
-  let resProductos, resAjustes, resMarcasOrden, resPortadas;
+  let resProductos, resAjustes, resMarcasOrden, resCategorias, resModelosOrden;
   try{
-    [resProductos, resAjustes, resMarcasOrden, resPortadas] = await Promise.all([
+    [resProductos, resAjustes, resMarcasOrden, resCategorias, resModelosOrden] = await Promise.all([
       sb.from('productos').select('*').eq('visible', true).order('id', { ascending: false }),
       sb.from('ajustes_liquidacion').select('*').eq('id', true).maybeSingle(),
       sb.from('marcas_orden').select('*'),
-      sb.from('tile_portadas').select('*')
+      sb.from('categorias_home').select('*').order('orden', { ascending: true }),
+      sb.from('modelos_orden').select('*')
     ]);
   }catch(e){
     document.getElementById('total-info').textContent = 'Error cargando el catálogo';
@@ -2410,11 +2418,19 @@ async function init(){
     resMarcasOrden.data.forEach(r => { MARCAS_ORDEN_MAP[r.marca] = r.orden; });
   }
 
-  // portadas elegidas a mano desde el panel admin; si la tabla todavia no existe
-  // (no se corrio la migracion) o esta vacia, cada tarjeta elige su foto sola
-  TILE_PORTADAS_MAP = {};
-  if(resPortadas && !resPortadas.error && resPortadas.data){
-    resPortadas.data.forEach(r => { TILE_PORTADAS_MAP[r.label] = r.foto; });
+  // orden manual de modelos guardado desde el panel admin (uno por marca+modelo,
+  // no por producto); si la tabla todavia no existe o esta vacia, se usa el
+  // respaldo de PRIORIDAD_MODELO
+  MODELOS_ORDEN_MAP = {};
+  if(resModelosOrden && !resModelosOrden.error && resModelosOrden.data){
+    resModelosOrden.data.forEach(r => { MODELOS_ORDEN_MAP[`${r.marca}|${r.modelo}`] = r.orden; });
+  }
+
+  // tarjetas de la pantalla de inicio armadas desde el panel admin (pestaña "Categorías");
+  // si la tabla todavia no existe (no se corrio la migracion) o esta vacia, se usa
+  // la lista de respaldo (TILES ya trae el valor por defecto al cargar la pagina)
+  if(resCategorias && !resCategorias.error && resCategorias.data && resCategorias.data.length){
+    TILES = resCategorias.data.map(r => ({ label: r.label, tipo: r.tipo, valor: r.valor, foto: r.foto }));
   }
   productosTodos = (resProductos.data || []).map(p => ({
     ...p,
